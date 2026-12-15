@@ -10,7 +10,7 @@ import {
 import { SCENES } from '../game/src/scenes.js';
 import {
   createGame, startLevel, markAt, useHint, tickTimer, gradeFor, awardFind,
-  comboMultiplier, accuracy, projectedStars, finishScene,
+  comboMultiplier, accuracy, projectedStars, finishScene, challengeStatus,
   WRONG_TIME_PENALTY, HINT_SCORE_COST, NO_MISS_BONUS,
 } from '../game/src/state.js';
 import {
@@ -156,21 +156,37 @@ for (let level = 0; level < 10; level++) {
   check('accuracy: 3 finds / 1 mistake = 75%', accuracy(scene) === 75);
 }
 
-// --- v3 win breakdown: time bonus, no-miss bonus, penalties reconcile ---
+// --- v4 win breakdown: time, no-miss and challenge bonuses reconcile ---
 {
   const game = createGame(1);
   startLevel(game, 0);
   const scene = game.scene;
+  check('challenge: scene carries a target', !!scene.challenge && scene.challenge.bonus === 200);
+  check('challenge: live at scene start', challengeStatus(scene) === 'live');
   for (const d of scene.differences.slice()) markAt(game, d.x, d.y);
   const b = scene.breakdown;
   check('breakdown: exists on win', !!b);
-  check('breakdown: finds = 5 x 100', b.finds === 500);
-  check('breakdown: streak bonus = 0+25+50+75+100', b.streakBonus === 250);
+  check('breakdown: finds = 6 x 100', b.finds === 600);
+  check('breakdown: streak bonus = 0+25+50+75+100+125', b.streakBonus === 375);
   check('breakdown: no-miss bonus paid', b.noMissBonus === NO_MISS_BONUS);
+  check('challenge: flawless fast win earns the bonus', b.challengeBonus === 200 && scene.challenge.met === true);
   check('breakdown: time bonus = seconds left x 2',
     b.timeBonus === Math.round(scene.timeLeft) * 2 && b.timeBonus > 0);
   check('breakdown: total reconciles with score',
-    b.total === scene.score && b.total === b.finds + b.streakBonus + b.timeBonus + b.noMissBonus - b.hintPenalty - b.wrongPenalty);
+    b.total === scene.score && b.total === b.finds + b.streakBonus + b.timeBonus + b.noMissBonus + b.challengeBonus - b.hintPenalty - b.wrongPenalty);
+  // a slow, sloppy finish forfeits the challenge bonus
+  const g3 = createGame(1);
+  startLevel(g3, 0);
+  const s3 = g3.scene;
+  s3.timeLeft = 5; s3.mistakes = 4; s3.foundCount = 6;
+  check('challenge: lost when clock and accuracy slip', challengeStatus(s3) === 'lost');
+  finishScene(g3, true);
+  check('challenge: no bonus when target missed', s3.breakdown.challengeBonus === 0 && s3.challenge.met === false);
+  // goals tighten across the campaign
+  const g4 = createGame(1);
+  startLevel(g4, 9);
+  check('challenge: finale goal is strictest', g4.scene.challenge.accuracyGoal === 95
+    && g4.scene.challenge.timeLeftGoal > scene.challenge.timeLeftGoal);
 
   const g2 = createGame(1);
   startLevel(g2, 0);
@@ -204,9 +220,9 @@ for (let level = 0; level < 10; level++) {
     corner && Math.abs(corner.x - 560) < 1e-9 && Math.abs(corner.y - 400) < 1e-9);
 }
 
-// --- total differences across the campaign (title claim: 71) ---
-check('campaign: 71 differences total',
-  LEVEL_DIFF_COUNTS.reduce((a, b) => a + b, 0) === 71);
+// --- total differences across the campaign (title claim: 81) ---
+check('campaign: 81 differences total',
+  LEVEL_DIFF_COUNTS.reduce((a, b) => a + b, 0) === 81);
 
 // --- campaign replay determinism (same seed, same everything) ---
 {
