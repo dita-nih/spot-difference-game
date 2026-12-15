@@ -19,3 +19,15 @@ canvas#game {
   cursor: crosshair;
 }
 .hint-line { color: #7a6a52; font-size: 14px; margin: 10px 0 0; }
+
+/* Screenshot mode (?shot=...): the canvas fills the 1280x800 frame exactly,
+   no caption line, no rounded corners — screenshots stay pure browser renders. */
+body.shot-mode { display: block; }
+body.shot-mode .hint-line { display: none; }
+body.shot-mode canvas#game {
+  display: block;
+  width: 1280px;
+  height: 800px;
+  border-radius: 0;
+  box-shadow: none;
+}
