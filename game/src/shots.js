@@ -1,11 +1,13 @@
 // shots.js — deterministic screenshot staging via ?shot=<name>&seed=1.
 // Each stage puts the game into a fixed, judge-readable state:
-//   cover — Harbor Dawn mid-hunt: 3 numbered rings found, FOUND 3/5,
-//           COMBO ×1.75 glowing, projected stars lit, timer on its own row
+//   cover — poster title screen: giant TWINLIGHT, feature chips, live
+//           twin-panel Harbor preview with one glowing SPOT IT ring,
+//           level strip showing 11/30 stars from four cleared scenes
 //   hunt  — Garden Party: 2 found, 2.6x twin magnifier over the cake table,
-//           campaign stars 11/30 from four cleared scenes
+//           combo glowing, challenge chip live, stars 11/30
 //   hint  — Market Morning with the dashed quadrant hint frame showing
-//   win   — Harbor Dawn complete: grade S, three stars, full score breakdown
+//   win   — Harbor Dawn complete: grade S, three stars, challenge bonus
+//           earned, full score breakdown
 // Aliases start/play/end map onto title/cover/win for kit compatibility.
 
 import { startLevel, useHint, finishScene, awardFind } from './state.js';
@@ -32,7 +34,17 @@ function findFirst(game, n) {
 
 export function applyShotStage(game, shot) {
   switch (shot) {
-    case 'cover': case 'play': {
+    case 'cover': {
+      // Poster title screen mid-campaign: four scenes cleared (11/30
+      // stars), level 5 unlocked — depth reads instantly.
+      game.stars = [3, 3, 2, 3, 0, 0, 0, 0, 0, 0];
+      game.unlocked = 4;
+      game.totalScore = 2840;
+      game.now = 2.2; // ring pulse at a bright phase
+      game.screen = 'title';
+      break;
+    }
+    case 'play': {
       startLevel(game, 0);
       findFirst(game, 3);
       const s = game.scene;

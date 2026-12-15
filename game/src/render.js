@@ -2,14 +2,17 @@
 // markers and effects, plus the title map, win/lose, pause and help screens.
 // The canvas is 1280x800; each scene is 560x400 units shown at 1.1x scale
 // (616x440 view px) so the panels fill the frame with no dead space below.
-// v3: separated timer/dots rows, 2.6x twin magnifier with zoom badge,
-// numbered find rings with white halos, quadrant hint frame, combo +
-// accuracy HUD, projected stars, and a win-screen score breakdown.
+// v4: poster cover screen with a live twin-panel preview and one glowing
+// "spot it" ring, a hand-painted texture pass over every scene (grain,
+// vignette, warm light), a Challenge target chip in the HUD, separated
+// timer/dots rows, 2.6x twin magnifier with zoom badge, numbered find
+// rings with white halos, quadrant hint frame, combo + accuracy HUD,
+// projected stars, and a win-screen score breakdown with challenge bonus.
 
 import { mulberry32, levelSeed } from './rng.js';
-import { SCENE_W, SCENE_H } from './differences.js';
+import { SCENE_W, SCENE_H, chooseDifferences, buildVariant } from './differences.js';
 import { SCENES } from './scenes.js';
-import { totalStars, remainingCount, accuracy, comboMultiplier, projectedStars } from './state.js';
+import { totalStars, remainingCount, accuracy, comboMultiplier, projectedStars, challengeStatus } from './state.js';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 800;
@@ -42,7 +45,36 @@ function renderPanelCanvas(sceneDef, variant, seed) {
   const g = c.getContext('2d');
   g.scale(2, 2);
   sceneDef.paint(g, variant, mulberry32(seed));
+  paintTexturePass(g, seed);
   return c;
+}
+
+// Hand-painted finish applied identically to both panels (same seed, so it
+// can never create or hide a difference): warm light wash, paper grain
+// speckles, soft edge vignette and a few drifting light motes. This lifts
+// the flat vector look toward an illustrated storybook feel.
+function paintTexturePass(g, seed) {
+  const rng = mulberry32(seed ^ 0x7e57);
+  const wash = g.createLinearGradient(0, 0, SCENE_W * 0.3, SCENE_H);
+  wash.addColorStop(0, 'rgba(255,214,140,0.10)');
+  wash.addColorStop(0.55, 'rgba(255,255,255,0.0)');
+  wash.addColorStop(1, 'rgba(90,50,20,0.07)');
+  g.fillStyle = wash; g.fillRect(0, 0, SCENE_W, SCENE_H);
+  for (let i = 0; i < 900; i++) {
+    const x = rng() * SCENE_W, y = rng() * SCENE_H;
+    const r = 0.5 + rng() * 1.1;
+    g.fillStyle = rng() < 0.5 ? 'rgba(255,252,240,0.10)' : 'rgba(60,40,20,0.06)';
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = rng() * SCENE_W, y = rng() * SCENE_H * 0.7;
+    g.fillStyle = 'rgba(255,240,190,0.16)';
+    g.beginPath(); g.arc(x, y, 1.4 + rng() * 1.8, 0, Math.PI * 2); g.fill();
+  }
+  const vig = g.createRadialGradient(SCENE_W / 2, SCENE_H / 2, SCENE_H * 0.42, SCENE_W / 2, SCENE_H / 2, SCENE_W * 0.72);
+  vig.addColorStop(0, 'rgba(40,25,10,0)');
+  vig.addColorStop(1, 'rgba(40,25,10,0.16)');
+  g.fillStyle = vig; g.fillRect(0, 0, SCENE_W, SCENE_H);
 }
 
 export function ensurePanels(game) {
@@ -63,11 +95,11 @@ export function layoutButtons(game) {
   const b = [];
   const add = (id, label, x, y, w, h, opts = {}) => b.push({ id, label, x, y, w, h, ...opts });
   if (game.screen === 'title') {
-    add('play', `▶  PLAY LEVEL ${game.unlocked + 1}`, 490, 596, 300, 56, { primary: true });
-    add('help', 'HOW TO PLAY', 820, 596, 190, 56);
+    add('play', `▶  PLAY LEVEL ${game.unlocked + 1}`, 440, 548, 300, 56, { primary: true });
+    add('help', 'HOW TO PLAY', 756, 548, 190, 56);
+    // compact one-row level strip under the poster preview
     for (let i = 0; i < SCENES.length; i++) {
-      const col = i % 5, row = Math.floor(i / 5);
-      add(`level:${i}`, '', 150 + col * 200, 300 + row * 128, 160, 104, { node: i });
+      add(`level:${i}`, '', 60 + i * 118, 628, 104, 92, { node: i });
     }
   } else if (game.screen === 'play' || game.screen === 'paused') {
     add('hint', `💡 HINT ×${game.scene ? game.scene.hintsLeft : 0}`, 16, 644, 170, 52, { disabled: !game.scene || game.scene.hintsLeft <= 0 });
@@ -154,6 +186,17 @@ function drawHud(ctx, game) {
     ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = d.found ? '#0f5f54' : 'rgba(43,33,24,0.4)'; ctx.stroke();
   });
+  // Challenge target chip (left, under the logo): the scene's second
+  // objective — finish with time to spare at high accuracy for +200.
+  if (scene.challenge) {
+    const st = challengeStatus(scene);
+    const gm = Math.floor(scene.challenge.timeLeftGoal / 60), gs = scene.challenge.timeLeftGoal % 60;
+    roundRect(ctx, 16, 72, 300, 30, 10);
+    ctx.fillStyle = st === 'lost' ? 'rgba(43,33,24,0.25)' : GOLD; ctx.fill();
+    ctx.strokeStyle = '#b57e0a'; ctx.lineWidth = 2; ctx.stroke();
+    text(ctx, st === 'lost' ? '🎯 CHALLENGE LOST' : `🎯 CHALLENGE +${scene.challenge.bonus} · finish ≥${gm}:${String(gs).padStart(2, '0')} left · ${scene.challenge.accuracyGoal}% acc`,
+      166, 88, 12.5, INK, 'center');
+  }
   // score + combo (right): combo multiplier is the live scoring feature
   text(ctx, `SCORE ${scene.score}`, 1264, 26, 26, INK, 'right');
   if (scene.streak >= 2) {
@@ -359,11 +402,80 @@ function drawReticle(ctx, game) {
 }
 
 // ---- screens ----
+// Cover preview panels: Harbor Dawn rendered once (both variants) so the
+// title screen can show the actual twin-panel hunt, with one difference
+// ringed and glowing — the game explains itself at thumbnail size.
+let coverCache = null;
+function ensureCoverPanels(game) {
+  if (coverCache) return coverCache;
+  const seed = levelSeed(game.campaignSeed, 0) ^ 0x51ab;
+  const sceneDef = SCENES[0];
+  const diffs = chooseDifferences(sceneDef.id, 0, mulberry32(levelSeed(game.campaignSeed, 0)));
+  coverCache = {
+    left: renderPanelCanvas(sceneDef, {}, seed),
+    right: renderPanelCanvas(sceneDef, buildVariant(diffs), seed),
+  };
+  return coverCache;
+}
+
 function drawTitleScreen(ctx, game, buttons, hoverId) {
-  text(ctx, 'TWINLIGHT', 640, 84, 72, ACCENT, 'center');
-  text(ctx, 'SPOT THE DIFFERENCE', 640, 140, 30, INK, 'center');
-  text(ctx, 'Two near-identical scenes. Find every difference before the clock runs out.', 640, 182, 19, '#7a6a52', 'center', 'normal');
-  text(ctx, `⭐ ${totalStars(game)} / ${SCENES.length * 3} stars · total score ${game.totalScore}`, 640, 216, 19, '#7a6a52', 'center', 'normal');
+  // Poster backdrop: warm radial glow + confetti dots, zero dead space.
+  const bg = ctx.createRadialGradient(640, 300, 120, 640, 380, 760);
+  bg.addColorStop(0, '#fff3d6'); bg.addColorStop(0.6, '#fdeec9'); bg.addColorStop(1, '#f3dfae');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  const dotRng = mulberry32(4242);
+  for (let i = 0; i < 70; i++) {
+    ctx.fillStyle = ['rgba(228,87,46,0.20)', 'rgba(27,138,122,0.18)', 'rgba(242,176,30,0.25)'][i % 3];
+    ctx.beginPath(); ctx.arc(dotRng() * VIEW_W, dotRng() * 250, 3 + dotRng() * 5, 0, Math.PI * 2); ctx.fill();
+  }
+  // Giant title with a soft drop shadow so it reads at thumbnail size.
+  ctx.save();
+  ctx.shadowColor = 'rgba(168,58,28,0.35)'; ctx.shadowOffsetY = 5; ctx.shadowBlur = 0;
+  text(ctx, 'TWINLIGHT', 640, 66, 92, ACCENT, 'center');
+  ctx.restore();
+  text(ctx, 'S P O T   T H E   D I F F E R E N C E', 640, 122, 30, INK, 'center');
+  // Feature chips row — the whole game in one glance.
+  const chips = ['10 HAND-PAINTED SCENES', '81 DIFFERENCES', '2.6× TWIN ZOOM', 'COMBO STREAKS', 'CHALLENGE TARGETS', 'S-GRADE HUNTS'];
+  ctx.font = 'bold 15px "Trebuchet MS", "Segoe UI", sans-serif';
+  const chipWs = chips.map((c) => ctx.measureText(c).width + 26);
+  const totalW = chipWs.reduce((a, b) => a + b, 0) + (chips.length - 1) * 10;
+  let chipX = 640 - totalW / 2;
+  chips.forEach((c, i) => {
+    roundRect(ctx, chipX, 140, chipWs[i], 30, 15);
+    ctx.fillStyle = i % 2 ? TEAL : INK; ctx.fill();
+    text(ctx, c, chipX + chipWs[i] / 2, 156, 15, '#ffffff', 'center');
+    chipX += chipWs[i] + 10;
+  });
+  // Twin preview panels with one glowing difference ringed on both.
+  const preview = ensureCoverPanels(game);
+  const pw = 500, ph = Math.round(pw * (SCENE_H / SCENE_W));
+  const py = 184;
+  [preview.left, preview.right].forEach((img, i) => {
+    const px = i === 0 ? 120 : 660;
+    ctx.save();
+    roundRect(ctx, px - 5, py - 5, pw + 10, ph + 10, 16);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
+    if (img) ctx.drawImage(img, px, py, pw, ph);
+    ctx.restore();
+    roundRect(ctx, px + 12, py + ph - 36, 118, 26, 9);
+    ctx.fillStyle = 'rgba(43,33,24,0.78)'; ctx.fill();
+    text(ctx, i === 0 ? 'ORIGINAL' : 'CHANGED', px + 71, py + ph - 22, 14, '#ffffff', 'center');
+    // glowing ring on the cottage window difference (scene 486,196)
+    const rx = px + (486 / SCENE_W) * pw, ry = py + (196 / SCENE_H) * ph;
+    const pulse = 30 + Math.sin(game.now * 4) * 3;
+    ctx.save();
+    ctx.shadowColor = 'rgba(242,176,30,0.95)'; ctx.shadowBlur = 22;
+    ringAt(ctx, rx, ry, pulse, GOLD, 6);
+    ctx.restore();
+  });
+  // "SPOT IT!" callout pinned across the seam between the two panels.
+  roundRect(ctx, 562, py + 150, 156, 38, 12);
+  ctx.fillStyle = ACCENT; ctx.fill();
+  ctx.strokeStyle = '#a83a1c'; ctx.lineWidth = 3; ctx.stroke();
+  text(ctx, '👀 SPOT IT!', 640, py + 170, 20, '#ffffff', 'center');
+  text(ctx, `⭐ ${totalStars(game)} / ${SCENES.length * 3} stars · total score ${game.totalScore} · find every difference before the clock runs out`, 640, 616, 15, '#7a6a52', 'center', 'normal');
   for (const b of buttons) {
     if (b.node === undefined) continue;
     const i = b.node;
@@ -375,11 +487,11 @@ function drawTitleScreen(ctx, game, buttons, hoverId) {
     ctx.lineWidth = hoverId === b.id && !locked ? 4 : 2.5;
     ctx.strokeStyle = locked ? 'rgba(43,33,24,0.3)' : TEAL;
     ctx.stroke();
-    text(ctx, locked ? '🔒' : `${i + 1}`, b.x + b.w / 2, b.y + 26, 26, locked ? '#9a8a70' : ACCENT, 'center');
-    text(ctx, SCENES[i].name, b.x + b.w / 2, b.y + 54, 15, locked ? '#9a8a70' : INK, 'center');
-    for (let s = 0; s < 3; s++) drawStar(ctx, b.x + b.w / 2 + (s - 1) * 24, b.y + 82, 9, game.stars[i] > s);
+    text(ctx, locked ? '🔒' : `${i + 1}`, b.x + b.w / 2, b.y + 22, 24, locked ? '#9a8a70' : ACCENT, 'center');
+    text(ctx, SCENES[i].name.split(' ')[0], b.x + b.w / 2, b.y + 48, 14, locked ? '#9a8a70' : INK, 'center');
+    for (let s = 0; s < 3; s++) drawStar(ctx, b.x + b.w / 2 + (s - 1) * 22, b.y + 72, 8, game.stars[i] > s);
   }
-  text(ctx, 'Click either picture to mark a difference · H = hint · Z = zoom · arrows + Enter work too', 640, 724, 16, '#7a6a52', 'center', 'normal');
+  text(ctx, 'Click either picture to mark a difference · H = hint · Z = zoom · arrows + Enter work too', 640, 752, 16, '#7a6a52', 'center', 'normal');
 }
 
 function drawOverlayPanel(ctx, title, titleColor) {
@@ -418,19 +530,20 @@ function drawWinScreen(ctx, game) {
     ['Streak bonus', `+${b.streakBonus}`],
     ['Time bonus', `+${b.timeBonus}`],
     ['No-miss bonus', `+${b.noMissBonus}`],
+    ['🎯 Challenge bonus', `+${b.challengeBonus ?? 0}`],
     ['Hint penalty', `−${b.hintPenalty}`],
     ['Wrong clicks', `−${b.wrongPenalty}`],
   ];
   rows.forEach(([label, val], i) => {
-    const y = 282 + i * 30;
-    text(ctx, label, 640, y, 17, INK, 'left', 'normal');
-    text(ctx, val, 916, y, 17, INK, 'right');
+    const y = 278 + i * 27;
+    text(ctx, label, 640, y, 16.5, INK, 'left', 'normal');
+    text(ctx, val, 916, y, 16.5, INK, 'right');
   });
   ctx.strokeStyle = 'rgba(43,33,24,0.35)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(640, 464); ctx.lineTo(916, 464); ctx.stroke();
-  text(ctx, 'SCENE TOTAL', 640, 486, 19, INK, 'left');
-  text(ctx, String(b.total), 916, 486, 22, ACCENT, 'right');
-  text(ctx, `campaign total ${game.totalScore}`, 778, 516, 15, '#7a6a52', 'center', 'normal');
+  ctx.beginPath(); ctx.moveTo(640, 468); ctx.lineTo(916, 468); ctx.stroke();
+  text(ctx, 'SCENE TOTAL', 640, 490, 19, INK, 'left');
+  text(ctx, String(b.total), 916, 490, 22, ACCENT, 'right');
+  text(ctx, scene.challenge && scene.challenge.met ? '🎯 Challenge complete!' : `campaign total ${game.totalScore}`, 778, 518, 15, scene.challenge && scene.challenge.met ? TEAL : '#7a6a52', 'center', 'normal');
   text(ctx, game.levelIndex >= SCENES.length - 1
     ? 'You cleared every scene — Twinlight master!'
     : `Next: ${SCENES[game.levelIndex + 1].name} — ${game.levelIndex + 2 <= 5 ? 'differences get sneakier' : 'the hunt gets harder'}…`,
@@ -457,14 +570,15 @@ function drawHelpScreen(ctx, game) {
     ['WRONG CLICK', 'Costs 5 seconds and 30 points, and breaks your streak.'],
     ['COMBO', 'Each find pays 100 + 25×streak. Chain finds to raise the multiplier.'],
     ['BONUSES', 'Finish fast for a time bonus; zero mistakes adds a +150 no-miss bonus.'],
+    ['CHALLENGE', 'Beat the 🎯 target (time left + accuracy) for +200. Goals tighten each scene.'],
     ['HINT (H)', '3 per scene. Frames the quadrant hiding one difference (−75 pts).'],
     ['MAGNIFIER (Z)', '2.6× zoom lens follows your cursor on both panels at once.'],
     ['KEYBOARD', 'Arrow keys move the reticle, Enter marks, P pauses, M mutes.'],
     ['GRADES', 'Finish fast with few mistakes for S grade and 3 stars. 10 scenes await!'],
   ];
   lines.forEach(([k, val], i) => {
-    text(ctx, k, 392, 292 + i * 34, 15, ACCENT, 'left');
-    text(ctx, val, 540, 292 + i * 34, 14.5, INK, 'left', 'normal');
+    text(ctx, k, 392, 284 + i * 30, 15, ACCENT, 'left');
+    text(ctx, val, 540, 284 + i * 30, 14.5, INK, 'left', 'normal');
   });
 }
 
@@ -483,7 +597,7 @@ function drawBottomBar(ctx, game) {
     1264, 612, 17, '#7a6a52', 'right', 'normal');
   text(ctx, 'Click a difference · H hint · Z magnifier · P pause · M mute · arrows + Enter = keyboard play',
     640, 726, 15, '#7a6a52', 'center', 'normal');
-  text(ctx, '10 hand-painted scenes · 71 differences · combo streaks · 2.6× twin zoom · S-grade hunts',
+  text(ctx, '10 hand-painted scenes · 81 differences · combo streaks · challenge targets · 2.6× twin zoom · S-grade hunts',
     640, 754, 14, '#a08a68', 'center', 'normal');
 }
 

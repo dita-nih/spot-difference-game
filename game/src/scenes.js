@@ -477,6 +477,20 @@ function paintHarborDawn(ctx, v, rng) {
   foregroundRocks(ctx, 14, 382, 5, '#7d8aa0');
   flowerBed(ctx, 15, 12, 190, 372, 6, ['#e87ab0', '#ffd94d']);
   sparkles(ctx, rng, 8, 240, 548, 300, 390, 'rgba(255,255,255,0.5)', 3.6);
+  // v4: lighthouse light beam sweeping the dawn sky, foam-laced foreground
+  // waves and a second gull flock so the sky and sea both feel alive
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = '#ffe98a';
+  ctx.beginPath(); ctx.moveTo(118, 143); ctx.lineTo(330, 96); ctx.lineTo(330, 168); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  birdFlock(ctx, 21, 7, 130);
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath(); ctx.arc(270 + i * 78, 388, 26, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
+  }
+  foregroundRocks(ctx, 22, 394, 4, '#5d7086');
+  flowerBed(ctx, 23, 408, 545, 292, 6, ['#ffffff', '#e87ab0', '#ffd94d']);
 }
 
 // ---------- 2. Market Morning ----------
@@ -1024,6 +1038,18 @@ function paintGardenParty(ctx, v, rng) {
   foregroundGrass(ctx, 43, 388, '#4e9e4e', 20);
   smoke(ctx, 290, 242, 3, 0.6);
   layeredClouds(ctx, 44, 4, 60);
+  // v4: sunbeam wash, drifting petals and a denser flower foreground so
+  // the party scene reads lush and hand-painted at thumbnail size
+  ctx.save();
+  ctx.globalAlpha = 0.13; ctx.fillStyle = '#ffe98a';
+  ctx.beginPath(); ctx.moveTo(80, 64); ctx.lineTo(360, 400); ctx.lineTo(120, 400); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  for (let i = 0; i < 22; i++) {
+    ellipse(ctx, rng() * 560, 90 + rng() * 260, 3.4, 2, i % 2 ? 'rgba(232,122,176,0.65)' : 'rgba(255,255,255,0.7)');
+  }
+  flowerBed(ctx, 45, 8, 548, 378, 12, ['#e87ab0', '#ffd94d', '#e84c3d', '#ffffff']);
+  foregroundGrass(ctx, 46, 396, '#3d8b3d', 26);
+  birdFlock(ctx, 47, 5, 70);
 }
 
 // ---------- 6. Beach Day ----------

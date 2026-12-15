@@ -7,8 +7,9 @@
 export const SCENE_W = 560;
 export const SCENE_H = 400;
 
-// Differences per level: level 1 has 5, the finale has 10.
-export const LEVEL_DIFF_COUNTS = [5, 5, 6, 6, 7, 7, 8, 8, 9, 10];
+// Differences per level (v4): level 1 has 6, the finale has 11 —
+// 81 differences across the campaign, each a same-object transformation.
+export const LEVEL_DIFF_COUNTS = [6, 6, 7, 7, 8, 8, 9, 9, 10, 11];
 // Seconds on the clock per level (more differences, a little more time).
 export const LEVEL_TIME_LIMITS = [150, 150, 165, 165, 180, 180, 195, 195, 210, 240];
 

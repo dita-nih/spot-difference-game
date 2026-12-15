@@ -1,9 +1,11 @@
 // state.js — game state machine, scoring, timer and campaign progress.
 // Pure logic lives here (no canvas access) so tools/test.mjs can exercise it
 // under Node: createGame, startLevel, markAt, useHint, tickTimer, gradeFor.
-// v3 scoring: each find pays 100 + streak*25 (streak counted before the find),
+// v4 scoring: each find pays 100 + streak*25 (streak counted before the find),
 // finishing adds a time bonus and a no-miss bonus, and the full breakdown is
-// kept on the scene for the win screen.
+// kept on the scene for the win screen. Every scene also carries a Challenge
+// target — finish within the goal time at the goal accuracy to earn the
+// challenge bonus — so each hunt has a visible second objective.
 
 import { mulberry32, levelSeed } from './rng.js';
 import {
@@ -20,6 +22,37 @@ export const FIND_BASE_POINTS = 100;
 export const STREAK_POINT_STEP = 25;
 export const NO_MISS_BONUS = 150;
 export const TIME_BONUS_PER_SECOND = 2;
+export const CHALLENGE_BONUS = 200;
+// Challenge goal per level: finish with at least this fraction of the clock
+// left while holding accuracy at or above the goal. Goals tighten as the
+// campaign climbs, mirroring the difference counts.
+export const CHALLENGE_GOALS = [
+  { timeFrac: 0.35, accuracy: 80 }, { timeFrac: 0.35, accuracy: 85 },
+  { timeFrac: 0.4, accuracy: 85 }, { timeFrac: 0.4, accuracy: 90 },
+  { timeFrac: 0.45, accuracy: 90 }, { timeFrac: 0.45, accuracy: 90 },
+  { timeFrac: 0.5, accuracy: 90 }, { timeFrac: 0.5, accuracy: 95 },
+  { timeFrac: 0.5, accuracy: 95 }, { timeFrac: 0.55, accuracy: 95 },
+];
+
+export function challengeFor(levelIndex, timeLimit) {
+  const goal = CHALLENGE_GOALS[Math.min(levelIndex, CHALLENGE_GOALS.length - 1)];
+  return {
+    timeLeftGoal: Math.round(timeLimit * goal.timeFrac),
+    accuracyGoal: goal.accuracy,
+    bonus: CHALLENGE_BONUS,
+    met: false,
+  };
+}
+
+// Live challenge status for the HUD: still achievable while the clock and
+// accuracy both hold; a single slip past either goal closes it for the run.
+export function challengeStatus(scene) {
+  if (!scene || !scene.challenge) return 'none';
+  if (scene.challenge.met) return 'met';
+  const timeOk = scene.timeLeft >= scene.challenge.timeLeftGoal;
+  const accOk = accuracy(scene) >= scene.challenge.accuracyGoal;
+  return timeOk && accOk ? 'live' : 'lost';
+}
 
 export function createGame(campaignSeed = 1) {
   return {
@@ -61,6 +94,7 @@ export function startLevel(game, levelIndex) {
     timeLeft: LEVEL_TIME_LIMITS[levelIndex],
     hintUntil: 0,
     hintTarget: null,
+    challenge: challengeFor(levelIndex, LEVEL_TIME_LIMITS[levelIndex]),
     lastTickSecond: -1,
     grade: null,
     earnedStars: 0,
@@ -205,14 +239,20 @@ export function finishScene(game, won) {
     scene.earnedStars = stars;
     const timeBonus = Math.round(scene.timeLeft) * TIME_BONUS_PER_SECOND;
     const noMissBonus = scene.mistakes === 0 ? NO_MISS_BONUS : 0;
+    const challengeMet = scene.challenge
+      && scene.timeLeft >= scene.challenge.timeLeftGoal
+      && accuracy(scene) >= scene.challenge.accuracyGoal;
+    if (scene.challenge) scene.challenge.met = !!challengeMet;
+    const challengeBonus = challengeMet ? scene.challenge.bonus : 0;
     scene.breakdown = {
       finds: scene.findPoints,
       streakBonus: scene.streakBonus,
       timeBonus,
       noMissBonus,
+      challengeBonus,
       hintPenalty: scene.hintPenalty,
       wrongPenalty: scene.wrongPenalty,
-      total: scene.score + timeBonus + noMissBonus,
+      total: scene.score + timeBonus + noMissBonus + challengeBonus,
     };
     scene.score = scene.breakdown.total;
     game.totalScore += scene.score;
