@@ -13,12 +13,20 @@ difference before the clock runs out.
 - **10 procedural scenes** drawn entirely in code (no image files): Harbor
   Dawn, Market Morning, Forest Camp, Kitchen Nook, Garden Party, Beach Day,
   Library Corner, Winter Village, Space Dock and Festival Night.
-- **5–10 differences per scene**, growing subtler as you climb: missing
-  objects, colour swaps, moved details, lit windows, extra stars…
-- **Streak scoring** — consecutive finds raise your multiplier; wrong clicks
-  cost 5 seconds and 30 points.
-- **3 hints per scene** that pulse the quadrant hiding a difference.
-- **Magnifier (Z)** — a zoom lens that tracks your cursor on both panels.
+- **71 differences across the campaign** (5–10 per scene), growing subtler
+  as you climb: every difference transforms the same object in both panels —
+  a plain buoy turns target-striped, a cream balloon turns party red, a lit
+  window gains shutters and flowers, a cat curls up asleep…
+- **Combo streak scoring** — each find pays 100 + 25×streak, so chained
+  finds climb through COMBO ×1.25, ×1.5, ×1.75…; wrong clicks cost
+  5 seconds and 30 points and break the chain.
+- **Score breakdown** — finishing a scene adds a time bonus (2 pts per
+  second left) and a +150 no-miss bonus, itemised on the win screen next
+  to your accuracy and projected stars.
+- **3 hints per scene** that frame the quadrant hiding a difference with a
+  dashed gold border and corner brackets.
+- **2.6× twin magnifier (Z)** — a true zoom lens (badged 2.6×) that tracks
+  your cursor on both panels at once, rendered from 2× pre-rendered panels.
 - **Full keyboard play** — arrows move the reticle, Enter marks, H hints,
   P pauses, M mutes.
 - **Grades and stars** — finish fast and clean for an S grade; a level map
