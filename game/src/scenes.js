@@ -139,16 +139,108 @@ function scatterStars(ctx, rng, n, maxY = 180) {
   }
 }
 
+// ---------- texture / depth helpers (v2 polish layer) ----------
+// Soft contact shadow under large objects so scenes feel grounded.
+function shadow(ctx, x, y, rx, ry, a = 0.16) {
+  ellipse(ctx, x, y, rx, ry, `rgba(28,22,14,${a})`);
+}
+// Radial glow (lamps, moon, sun, nebulae).
+function glow(ctx, x, y, r, color) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+// Four-point sparkles (water glitter, snow, star twinkle).
+function sparkles(ctx, rng, n, x0, x1, y0, y1, color = 'rgba(255,255,255,0.8)', s = 5) {
+  ctx.strokeStyle = color; ctx.lineWidth = 1.6;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + rng() * (x1 - x0), y = y0 + rng() * (y1 - y0), r = s * (0.5 + rng() * 0.7);
+    ctx.beginPath();
+    ctx.moveTo(x - r, y); ctx.lineTo(x + r, y);
+    ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke();
+  }
+}
+// Short horizontal dashes = sun glitter path on water.
+function waterGlitter(ctx, rng, cx, y0, y1, n, spread = 26) {
+  ctx.strokeStyle = 'rgba(255,236,170,0.75)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const y = y0 + rng() * (y1 - y0);
+    const w = 6 + rng() * 16;
+    const x = cx + (rng() - 0.5) * spread * 2 * (0.4 + (y - y0) / (y1 - y0));
+    ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.lineTo(x + w / 2, y); ctx.stroke();
+  }
+}
+// Grass tufts: little three-blade fans.
+function grassTufts(ctx, rng, n, x0, x1, y0, y1, color = '#3f8f43') {
+  ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const x = x0 + rng() * (x1 - x0), y = y0 + rng() * (y1 - y0), h = 6 + rng() * 6;
+    ctx.beginPath();
+    ctx.moveTo(x, y); ctx.lineTo(x - 3, y - h);
+    ctx.moveTo(x, y); ctx.lineTo(x, y - h - 2);
+    ctx.moveTo(x, y); ctx.lineTo(x + 3, y - h);
+    ctx.stroke();
+  }
+}
+// Speckle texture inside a rect (stone, sand, soil).
+function speckle(ctx, rng, x, y, w, h, n, color, rMax = 2.4) {
+  for (let i = 0; i < n; i++) {
+    circle(ctx, x + rng() * w, y + rng() * h, 0.8 + rng() * rMax, color);
+  }
+}
+// Wood grain: a few wavy darker lines across a plank area.
+function woodGrain(ctx, rng, x, y, w, h, n = 4) {
+  ctx.strokeStyle = 'rgba(90,60,30,0.35)'; ctx.lineWidth = 1.4;
+  for (let i = 0; i < n; i++) {
+    const yy = y + (h / (n + 1)) * (i + 1) + (rng() - 0.5) * 3;
+    ctx.beginPath(); ctx.moveTo(x + 2, yy);
+    ctx.quadraticCurveTo(x + w / 2, yy + (rng() - 0.5) * 5, x + w - 2, yy); ctx.stroke();
+  }
+}
+// Stone cracks: short jagged polylines.
+function cracks(ctx, rng, x, y, w, h, n = 5) {
+  ctx.strokeStyle = 'rgba(60,45,28,0.45)'; ctx.lineWidth = 1.6;
+  for (let i = 0; i < n; i++) {
+    let px = x + rng() * w, py = y + rng() * h * 0.4;
+    ctx.beginPath(); ctx.moveTo(px, py);
+    for (let s = 0; s < 3; s++) { px += (rng() - 0.5) * 14; py += 8 + rng() * 10; ctx.lineTo(px, py); }
+    ctx.stroke();
+  }
+}
+// Smoke curl: stacked soft puffs drifting up.
+function smoke(ctx, x, y, n = 4, s = 1) {
+  for (let i = 0; i < n; i++) {
+    circle(ctx, x + i * 4 * s, y - i * 11 * s, (5 + i * 2.2) * s, `rgba(255,255,255,${0.55 - i * 0.1})`);
+  }
+}
+// Bush: clustered circles with tiny blossom dots.
+function bush(ctx, x, y, s, leaf = '#4e9e4e', blossom = '#e87ab0') {
+  circle(ctx, x, y, 16 * s, leaf);
+  circle(ctx, x - 13 * s, y + 4 * s, 11 * s, leaf);
+  circle(ctx, x + 13 * s, y + 4 * s, 11 * s, leaf);
+  circle(ctx, x - 6 * s, y - 4 * s, 2.2 * s, blossom);
+  circle(ctx, x + 7 * s, y - 2 * s, 2.2 * s, blossom);
+  circle(ctx, x + 1 * s, y + 5 * s, 2 * s, blossom);
+}
+
 // ---------- 1. Harbor Dawn ----------
 function paintHarborDawn(ctx, v, rng) {
-  sky(ctx, '#7ec8e8', '#bfe6f2', '#ffe3b3');
+  sky(ctx, '#6fc0e8', '#c4e9f4', '#ffe0ac');
+  glow(ctx, 492, 58, 74, 'rgba(255,205,90,0.5)');
   sun(ctx, 492, 58, v.sunSize ?? 22);
   cloud(ctx, 120, 60, 1); cloud(ctx, 330 + (v.cloudShift ?? 0), 66, 1.15); cloud(ctx, 460, 110, 0.8);
-  gull(ctx, 200, 90); gull(ctx, 240, 110, 0.8); gull(ctx, 90, 130, 0.9);
+  cloud(ctx, 210, 38, 0.6, 'rgba(255,255,255,0.75)');
+  gull(ctx, 200, 90); gull(ctx, 240, 110, 0.8); gull(ctx, 90, 130, 0.9); gull(ctx, 300, 132, 0.65);
   if (v.extraGull) gull(ctx, 452, 84);
+  // distant headland + far sails (depth layer, identical in both panels)
+  ctx.fillStyle = 'rgba(70,130,165,0.55)';
+  ctx.beginPath(); ctx.moveTo(330, 250); ctx.quadraticCurveTo(420, 222, 560, 244);
+  ctx.lineTo(560, 250); ctx.closePath(); ctx.fill();
+  boat(ctx, 352, 238, 0.42, 'rgba(90,110,140,0.8)', 'rgba(255,255,255,0.85)');
+  boat(ctx, 530, 244, 0.36, 'rgba(90,110,140,0.8)', 'rgba(255,255,255,0.85)');
   // sea
   const g = ctx.createLinearGradient(0, 250, 0, 400);
-  g.addColorStop(0, '#3d9bc4'); g.addColorStop(1, '#1f6f9e');
+  g.addColorStop(0, '#42a5cf'); g.addColorStop(0.55, '#2c86b8'); g.addColorStop(1, '#1c6694');
   ctx.fillStyle = g; ctx.fillRect(0, 250, 560, 150);
   ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
   for (let i = 0; i < 9; i++) {
@@ -156,52 +248,130 @@ function paintHarborDawn(ctx, v, rng) {
     ctx.beginPath(); ctx.arc(x, y, 14, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
     ctx.beginPath(); ctx.arc(x + 60, y + 6, 11, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
   }
-  // shore + lighthouse rock
-  ellipse(ctx, 118, 262, 90, 22, '#8a7a5e'); rect(ctx, 0, 262, 210, 138, '#a08b66');
-  rect(ctx, 0, 262, 210, 10, '#bfa87c');
-  // lighthouse
-  tri(ctx, 100, 258, 136, 258, 130, 150, '#f2ede2'); tri(ctx, 100, 258, 136, 258, 130, 150, 'rgba(0,0,0,0)');
+  // sun glitter path on the water (variant widens it into a bright lane)
+  waterGlitter(ctx, rng, 492, 256, 392, (v.sunReflection ?? false) ? 34 : 16, (v.sunReflection ?? false) ? 44 : 22);
+  sparkles(ctx, rng, 8, 230, 540, 262, 380, 'rgba(255,255,255,0.55)', 4);
+  // jumping fish + splash rings
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(320, 322, 12, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
+  ctx.beginPath(); ctx.arc(320, 322, 20, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+  ellipse(ctx, 320, 312, 7, 3.4, '#7fd0e8'); tri(ctx, 326, 312, 332, 308, 332, 316, '#7fd0e8');
+  // cliff: layered rock with strata, cracks, speckle and a grassy lip
+  ctx.fillStyle = '#9c8461';
+  ctx.beginPath();
+  ctx.moveTo(0, 262); ctx.lineTo(210, 262); ctx.lineTo(196, 330); ctx.lineTo(204, 400); ctx.lineTo(0, 400);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(120,95,60,0.5)';
+  ctx.beginPath(); ctx.moveTo(0, 300); ctx.lineTo(202, 296); ctx.lineTo(198, 322); ctx.lineTo(0, 326); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, 356); ctx.lineTo(200, 350); ctx.lineTo(203, 374); ctx.lineTo(0, 380); ctx.closePath(); ctx.fill();
+  speckle(ctx, rng, 4, 268, 196, 126, 46, 'rgba(70,52,30,0.35)');
+  speckle(ctx, rng, 4, 268, 196, 126, 26, 'rgba(255,240,200,0.3)', 1.6);
+  cracks(ctx, rng, 10, 272, 180, 110, 6);
+  ellipse(ctx, 118, 262, 92, 20, '#7fae5e');
+  ellipse(ctx, 118, 258, 92, 16, '#8fbf6a');
+  grassTufts(ctx, rng, 16, 8, 205, 258, 272, '#4e8f3f');
+  // foam where cliff meets sea
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(198, 330); ctx.quadraticCurveTo(214, 340, 202, 356); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(204, 368); ctx.quadraticCurveTo(218, 376, 206, 390); ctx.stroke();
+  // wooden stairs down the cliff to the dock
+  for (let i = 0; i < 5; i++) rect(ctx, 196 - i * 6, 286 + i * 12, 30, 5, '#8a6a44');
+  line(ctx, 224, 282, 196, 348, '#6b4e2e', 3);
+  // lighthouse (shadowed base, striped tower, glowing lamp)
+  shadow(ctx, 118, 260, 30, 7, 0.25);
+  ctx.fillStyle = '#f5f0e2';
+  ctx.beginPath(); ctx.moveTo(100, 258); ctx.lineTo(136, 258); ctx.lineTo(129, 150); ctx.lineTo(107, 150); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.07)';
+  ctx.beginPath(); ctx.moveTo(118, 258); ctx.lineTo(136, 258); ctx.lineTo(129, 150); ctx.lineTo(118, 150); ctx.closePath(); ctx.fill();
   rect(ctx, 104, 196, 28, 16, '#e84c3d'); rect(ctx, 107, 168, 22, 14, '#e84c3d');
+  rect(ctx, 102, 150, 32, 6, '#5a4632');
   rect(ctx, 106, 132, 24, 22, '#3a3a4a');
+  if (v.lampOn ?? true) glow(ctx, 118, 143, 30, 'rgba(255,225,120,0.55)');
   circle(ctx, 118, 143, 7, (v.lampOn ?? true) ? '#ffe98a' : '#5a5a6a');
   tri(ctx, 102, 132, 134, 132, 118, 112, '#3a3a4a');
   flag(ctx, 118, 112, v.flagColor ?? '#3d9be8');
   windowRect(ctx, 112, 216, 12, 14, true);
-  // cottage
-  house(ctx, 440, 262, 92, 62, '#f7e8c9', '#c9573d');
+  // cottage with roof variant, flower box, smoke and path
+  shadow(ctx, 486, 264, 52, 8, 0.18);
+  house(ctx, 440, 262, 92, 62, '#f7e8c9', v.roofColor ?? '#c9573d');
   windowRect(ctx, 474, 184, 22, 22, (v.cottageWindow ?? '#9fc4d8') === '#ffe9a3');
-  rect(ctx, 500, 168, 10, 20, '#9a9a9a'); cloud(ctx, 508, 158, 0.35, 'rgba(255,255,255,0.7)');
-  tree(ctx, 420, 262, 1.1);
-  // boats
+  rect(ctx, 472, 208, 26, 6, '#a5522f');
+  circle(ctx, 477, 207, 3, '#e87ab0'); circle(ctx, 485, 206, 3, '#e84c3d'); circle(ctx, 493, 207, 3, '#ffd94d');
+  rect(ctx, 500, 168, 10, 20, '#9a9a9a'); smoke(ctx, 505, 164, 4, 0.8);
+  tree(ctx, 420, 262, 1.1); shadow(ctx, 420, 264, 20, 5, 0.18);
+  bush(ctx, 536, 258, 0.85); bush(ctx, 448, 260, 0.7, '#57b84c', '#ffd94d');
+  for (let i = 0; i < 4; i++) ellipse(ctx, 476 + i * 3, 270 + i * 8, 9 - i, 3.4, 'rgba(150,130,95,0.8)');
+  // boats with reflections and wakes
+  shadow(ctx, 250, 302, 34, 5, 0.22);
   boat(ctx, 250, 286, 1.15, '#c9573d', v.sailColor ?? '#ffffff');
-  if (v.redBoat ?? true) boat(ctx, 392, 300, 1.0, '#e84c3d', '#ffe9a3');
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(222, 304); ctx.quadraticCurveTo(250, 310, 278, 304); ctx.stroke();
+  if (v.redBoat ?? true) { shadow(ctx, 392, 314, 30, 5, 0.22); boat(ctx, 392, 300, 1.0, '#e84c3d', '#ffe9a3'); }
   boat(ctx, 490, 330, 0.8, '#3d7dc4', '#ffffff');
-  // dock, barrels, buoy, rope
-  rect(ctx, 60, 318, 150, 8, '#7a5c38');
+  // dock planks with grain, mooring posts + sagging rope, pelican
+  rect(ctx, 60, 318, 150, 8, '#7a5c38'); woodGrain(ctx, rng, 62, 318, 146, 8, 2);
   for (let i = 0; i < 5; i++) rect(ctx, 68 + i * 34, 318, 6, 26, '#6b4e2e');
+  rect(ctx, 64, 306, 7, 14, '#6b4e2e'); rect(ctx, 198, 306, 7, 14, '#6b4e2e');
+  ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(67, 308); ctx.quadraticCurveTo(135, 322, 201, 308); ctx.stroke();
+  ellipse(ctx, 67, 300, 8, 5.5, '#ffffff'); circle(ctx, 74, 295, 4, '#ffffff');
+  tri(ctx, 77, 295, 90, 298, 77, 300, '#f59b3d');
+  // barrels + crates (stripe colour is a subtle variant)
   const barrels = v.barrelCount ?? 3;
   for (let i = 0; i < barrels; i++) {
     rect(ctx, 52 + i * 26, 316, 20, 26, '#a5713d');
     line(ctx, 52 + i * 26, 324, 72 + i * 26, 324, '#6b4e2e', 2);
     line(ctx, 52 + i * 26, 334, 72 + i * 26, 334, '#6b4e2e', 2);
   }
+  shadow(ctx, 152, 346, 30, 5, 0.2);
+  rect(ctx, 132, 322, 24, 22, '#b07f45'); rect(ctx, 132, 330, 24, 5, v.crateStripe ?? '#e84c3d');
+  rect(ctx, 138, 304, 20, 18, '#c08d4e'); rect(ctx, 138, 311, 20, 4, v.crateStripe ?? '#e84c3d');
+  woodGrain(ctx, rng, 134, 324, 20, 18, 2);
   circle(ctx, 180, 344, 11, v.buoyColor ?? '#e84c3d');
   rect(ctx, 172, 338, 16, 5, '#ffffff');
+  shadow(ctx, 180, 356, 12, 3, 0.2);
   if (v.ropeCoil) {
     ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(300, 350, 13, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.arc(300, 350, 7, 0, Math.PI * 2); ctx.stroke();
   }
+  // anchor + lantern post on the grass
+  ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.arc(36, 292, 5, 0, Math.PI * 2); ctx.stroke();
+  line(ctx, 36, 297, 36, 316, '#4a5568', 3.4);
+  ctx.beginPath(); ctx.arc(36, 310, 11, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+  line(ctx, 168, 262, 168, 232, '#3a3a4a', 3.4);
+  glow(ctx, 168, 228, 16, 'rgba(255,225,120,0.5)');
+  circle(ctx, 168, 228, 5.5, '#ffe98a'); tri(ctx, 160, 224, 176, 224, 168, 216, '#3a3a4a');
   for (let i = 0; i < 6; i++) flower(ctx, 16 + rng() * 180, 300 + rng() * 80, 0.8, '#e87ab0');
 }
 
 // ---------- 2. Market Morning ----------
 function paintMarketMorning(ctx, v, rng) {
-  sky(ctx, '#8fd0f0', '#cdeef7', '#fff0c9');
+  sky(ctx, '#84c8ee', '#d2f0f8', '#ffedb8');
+  glow(ctx, 70, 58, 62, 'rgba(255,205,90,0.45)');
   sun(ctx, 70, 58, 20); cloud(ctx, 300, 56, 1); cloud(ctx, 470, 84, 0.85);
+  cloud(ctx, 180, 40, 0.55, 'rgba(255,255,255,0.75)');
+  gull(ctx, 150, 96, 0.7); gull(ctx, 400, 52, 0.6);
+  // distant rooftops layer
+  ctx.fillStyle = 'rgba(180,120,80,0.5)';
+  tri(ctx, 140, 210, 230, 210, 185, 168, 'rgba(180,120,80,0.5)');
+  rect(ctx, 150, 210, 70, 40, 'rgba(220,180,130,0.5)');
+  tri(ctx, 300, 214, 390, 214, 345, 174, 'rgba(180,120,80,0.45)');
+  rect(ctx, 310, 214, 70, 36, 'rgba(220,180,130,0.45)');
   // back buildings
   house(ctx, 16, 240, 110, 130, '#f2d5a7', '#b5522f');
   house(ctx, 430, 240, 116, 140, '#f7e3bd', '#a34a3a');
+  // roof pigeons + chimney smoke + hanging baskets
+  ellipse(ctx, 60, 104, 8, 5, '#9aa5b8'); circle(ctx, 67, 100, 3.6, '#7d8aa0');
+  ellipse(ctx, 470, 96, 8, 5, '#9aa5b8'); circle(ctx, 477, 92, 3.6, '#7d8aa0');
+  smoke(ctx, 540, 118, 3, 0.7);
+  for (const hx of [150, 416]) {
+    line(ctx, hx, 196, hx, 208, '#5a4632', 2);
+    tri(ctx, hx - 11, 208, hx + 11, 208, hx + 6, 222, '#a5522f'); tri(ctx, hx - 11, 208, hx + 11, 208, hx - 6, 222, '#a5522f');
+    circle(ctx, hx - 5, 206, 4, '#57b84c'); circle(ctx, hx + 4, 205, 4.4, '#57b84c');
+    circle(ctx, hx - 2, 203, 2.4, '#e87ab0'); circle(ctx, hx + 6, 207, 2.2, '#ffd94d');
+  }
   windowRect(ctx, 492, 158, 24, 24, (v.shopWindow ?? '#9fc4d8') === '#ffe9a3');
   windowRect(ctx, 40, 150, 22, 22, false); windowRect(ctx, 78, 150, 22, 22, true);
   // bunting
@@ -212,12 +382,19 @@ function paintMarketMorning(ctx, v, rng) {
     const t = i / 8, x = 60 + t * 440, y = 60 + Math.sin(t * Math.PI) * 26;
     tri(ctx, x - 9, y, x + 9, y, x, y + 18, bunt[i % bunt.length]);
   }
-  // ground
-  rect(ctx, 0, 300, 560, 100, '#d9b77c');
-  ctx.strokeStyle = 'rgba(150,115,70,0.5)'; ctx.lineWidth = 2;
-  for (let i = 0; i < 7; i++) line(ctx, 0, 312 + i * 14, 560, 312 + i * 14, 'rgba(150,115,70,0.35)', 2);
+  // ground: cobblestones with soft stall shadows
+  rect(ctx, 0, 300, 560, 100, '#dcbd82');
+  ctx.strokeStyle = 'rgba(150,115,70,0.4)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 7; i++) line(ctx, 0, 312 + i * 14, 560, 312 + i * 14, 'rgba(150,115,70,0.3)', 2);
+  for (let i = 0; i < 16; i++) {
+    const x = 14 + (i % 8) * 68 + rng() * 18, y = 316 + Math.floor(i / 8) * 40 + rng() * 12;
+    ellipse(ctx, x, y, 16 + rng() * 8, 5, 'rgba(170,135,80,0.35)');
+  }
+  speckle(ctx, rng, 0, 302, 560, 94, 40, 'rgba(140,105,60,0.3)', 1.8);
+  shadow(ctx, 150, 306, 92, 9, 0.16); shadow(ctx, 405, 306, 82, 9, 0.16);
   // fruit stall (left)
   rect(ctx, 66, 236, 168, 66, '#a5713d');
+  woodGrain(ctx, rng, 70, 240, 160, 56, 3);
   for (let i = 0; i < 6; i++) rect(ctx, 70 + i * 28, 150, 26, 12, i % 2 ? '#ffffff' : (v.awningColor ?? '#e84c3d'));
   rect(ctx, 76, 160, 8, 76, '#7a5230'); rect(ctx, 216, 160, 8, 76, '#7a5230');
   const apples = v.appleCount ?? 8;
@@ -227,13 +404,39 @@ function paintMarketMorning(ctx, v, rng) {
     line(ctx, x, y - 9, x + 3, y - 14, '#6b4630', 2);
   }
   for (let i = 0; i < 4; i++) circle(ctx, 180 + i * 16, 268, 8, '#f59b3d');
+  // scalloped awning edge + hanging garlic string
+  for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : (v.awningColor ?? '#e84c3d'); ctx.beginPath(); ctx.arc(80 + i * 20, 163, 10, 0, Math.PI); ctx.fill(); }
+  for (let i = 0; i < 4; i++) ellipse(ctx, 230, 176 + i * 13, 5, 6.5, '#f2ede2');
+  line(ctx, 230, 168, 230, 222, '#c9a86a', 1.6);
   // bread stall (right)
   rect(ctx, 330, 238, 150, 64, '#96683a');
+  woodGrain(ctx, rng, 334, 242, 142, 54, 3);
   for (let i = 0; i < 5; i++) rect(ctx, 334 + i * 30, 156, 28, 12, i % 2 ? '#3d9be8' : '#ffffff');
   rect(ctx, 340, 166, 8, 72, '#7a5230'); rect(ctx, 462, 166, 8, 72, '#7a5230');
   const breads = v.breadCount ?? 4;
-  for (let i = 0; i < breads; i++) ellipse(ctx, 362 + i * 28, 256, 13, 8, '#e0a24e');
+  for (let i = 0; i < breads; i++) {
+    ellipse(ctx, 362 + i * 28, 256, 13, 8, '#e0a24e');
+    line(ctx, 356 + i * 28, 252, 362 + i * 28, 249, '#b57e3a', 1.8);
+    line(ctx, 364 + i * 28, 252, 370 + i * 28, 249, '#b57e3a', 1.8);
+  }
   for (let i = 0; i < 3; i++) circle(ctx, 356 + i * 30, 282, 9, '#f2c14e');
+  // clay jug on the bread counter (tint is a subtle variant)
+  ellipse(ctx, 458, 282, 9, 11, v.jugColor ?? '#7d9ec4');
+  rect(ctx, 454, 266, 8, 7, v.jugColor ?? '#7d9ec4');
+  ctx.strokeStyle = v.jugColor ?? '#7d9ec4'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(468, 280, 6, -Math.PI * 0.4, Math.PI * 0.5); ctx.stroke();
+  // sacks + crate stack by the stalls (crate count is a variant)
+  ellipse(ctx, 316, 292, 13, 10, '#c9a86a'); ellipse(ctx, 316, 284, 8, 5, '#b8935a');
+  const crates = v.crateCount ?? 3;
+  for (let i = 0; i < crates; i++) {
+    rect(ctx, 18 + (i % 2) * 26, 322 - Math.floor(i / 2) * 22, 24, 20, '#b07f45');
+    rect(ctx, 18 + (i % 2) * 26, 330 - Math.floor(i / 2) * 22, 24, 4, '#8a6a44');
+  }
+  // chalkboard A-frame
+  tri(ctx, 252, 336, 276, 336, 264, 306, '#4a5568');
+  rect(ctx, 254, 312, 20, 20, '#3a3a4a');
+  line(ctx, 258, 318, 270, 318, 'rgba(255,255,255,0.8)', 1.8);
+  line(ctx, 258, 324, 268, 324, 'rgba(255,255,255,0.6)', 1.8);
   // sign + lantern
   rect(ctx, 292, 100, 76, 30, '#7a5230'); rect(ctx, 296, 104, 68, 22, '#f7e8c9');
   ctx.fillStyle = '#7a3b2e'; ctx.font = 'bold 15px Georgia, serif'; ctx.textAlign = 'center';
@@ -251,27 +454,49 @@ function paintMarketMorning(ctx, v, rng) {
     tri(ctx, 196 + i * 24, 316, 214 + i * 24, 316, 210 + i * 24, 334, '#c46a3d');
     rect(ctx, 196 + i * 24, 310, 18, 7, '#a5522f');
   }
-  if (v.catVisible ?? true) cat(ctx, 470, 330, 1.05, '#8a8a9a');
+  if (v.catVisible ?? true) { shadow(ctx, 470, 340, 18, 4, 0.2); cat(ctx, 470, 330, 1.05, '#8a8a9a'); }
   const px = 90 + (v.pigeonShift ?? 0);
+  shadow(ctx, px, 346, 13, 3, 0.18);
   ellipse(ctx, px, 338, 12, 8, '#9aa5b8'); circle(ctx, px + 11, 330, 5.5, '#7d8aa0');
   tri(ctx, px + 16, 330, px + 22, 332, px + 16, 334, '#f59b3d');
-  tree(ctx, 270, 300, 0.9);
+  // two more pecking pigeons so the shifted one hides in a flock
+  ellipse(ctx, 128, 352, 10, 6.5, '#aab4c4'); circle(ctx, 137, 346, 4.6, '#7d8aa0');
+  ellipse(ctx, 66, 360, 9, 6, '#9aa5b8'); circle(ctx, 58, 356, 4.4, '#7d8aa0');
+  speckle(ctx, rng, 40, 350, 120, 14, 10, '#d9b77c', 1.6);
+  tree(ctx, 270, 300, 0.9); shadow(ctx, 270, 302, 18, 4, 0.18);
+  bush(ctx, 532, 322, 0.8);
   for (let i = 0; i < 5; i++) flower(ctx, 20 + rng() * 520, 360 + rng() * 30, 0.7, '#e87ab0');
 }
 
 // ---------- 3. Forest Camp ----------
 function paintForestCamp(ctx, v, rng) {
-  sky(ctx, '#141c3d', '#24305e', '#3d4a7a');
+  sky(ctx, '#101735', '#22305e', '#42548a');
   scatterStars(ctx, rng, 42, 200);
+  sparkles(ctx, rng, 7, 20, 540, 16, 170, 'rgba(255,246,201,0.7)', 5);
   if (v.extraStar) star(ctx, 180, 60, 9);
-  if ((v.moonPhase ?? 'full') === 'full') { circle(ctx, 486, 62, 24, '#f5efce'); circle(ctx, 478, 54, 5, '#e2d9b8'); }
+  glow(ctx, 486, 62, 58, 'rgba(240,235,200,0.35)');
+  if ((v.moonPhase ?? 'full') === 'full') { circle(ctx, 486, 62, 24, '#f5efce'); circle(ctx, 478, 54, 5, '#e2d9b8'); circle(ctx, 494, 70, 3.4, '#e2d9b8'); }
   else { circle(ctx, 486, 62, 24, '#f5efce'); circle(ctx, 498, 54, 20, '#1a2447'); }
-  // pine forest layers
+  // far ridge + pine forest layers
+  ctx.fillStyle = 'rgba(24,44,40,0.7)';
+  ctx.beginPath(); ctx.moveTo(0, 238); ctx.quadraticCurveTo(150, 204, 300, 232);
+  ctx.quadraticCurveTo(440, 206, 560, 230); ctx.lineTo(560, 252); ctx.lineTo(0, 252); ctx.closePath(); ctx.fill();
   for (let i = 0; i < 7; i++) pine(ctx, 30 + i * 84 + rng() * 20, 250, 1.3, '#1f4d33');
   pine(ctx, 330 + (v.pineShift ?? 0), 262, 1.7, '#265c3d');
   pine(ctx, 60, 268, 1.6); pine(ctx, 500, 268, 1.5);
   rect(ctx, 0, 252, 560, 148, '#2b4a33');
   ellipse(ctx, 280, 330, 260, 60, '#35603f');
+  // ground mist bands + texture
+  ellipse(ctx, 140, 282, 150, 12, 'rgba(200,220,240,0.12)');
+  ellipse(ctx, 430, 296, 170, 13, 'rgba(200,220,240,0.1)');
+  grassTufts(ctx, rng, 26, 6, 554, 300, 392, '#2f6b3f');
+  speckle(ctx, rng, 0, 300, 560, 92, 30, 'rgba(20,40,24,0.4)', 2);
+  // stepping-stone path to the tent + rocks and a stump
+  for (let i = 0; i < 5; i++) ellipse(ctx, 150 + i * 26, 330 + i * 9, 11 - i * 0.6, 4.4, '#8a95a8');
+  ellipse(ctx, 420, 352, 17, 9, '#7d8aa0'); ellipse(ctx, 414, 346, 9, 5, '#9aa5b8');
+  ellipse(ctx, 60, 374, 13, 7, '#7d8aa0');
+  rect(ctx, 500, 336, 22, 16, '#7a5230'); ellipse(ctx, 511, 336, 11, 4.4, '#c9a06a');
+  circle(ctx, 511, 336, 4, '#a5713d');
   // owl
   if (v.owlVisible ?? true) {
     ellipse(ctx, 452, 128, 11, 14, '#a5713d');
@@ -279,12 +504,21 @@ function paintForestCamp(ctx, v, rng) {
     circle(ctx, 447, 122, 2, '#2b2b2b'); circle(ctx, 457, 122, 2, '#2b2b2b');
     tri(ctx, 449, 127, 455, 127, 452, 132, '#f59b3d');
   }
-  // tent
+  // tent with warm inner glow, guy ropes and a backpack (tint is a variant)
+  shadow(ctx, 130, 308, 72, 8, 0.3);
   const tent = v.tentColor ?? '#e8873d';
   tri(ctx, 62, 306, 198, 306, 130, 222, tent);
+  tri(ctx, 130, 222, 198, 306, 130, 306, 'rgba(0,0,0,0.12)');
   tri(ctx, 108, 306, 152, 306, 130, 254, '#8a5a2e');
+  tri(ctx, 118, 306, 142, 306, 130, 268, 'rgba(255,190,90,0.75)');
   line(ctx, 130, 222, 130, 306, '#6b4630', 2);
+  line(ctx, 92, 264, 70, 304, 'rgba(255,255,255,0.35)', 1.6);
+  line(ctx, 168, 264, 190, 304, 'rgba(255,255,255,0.35)', 1.6);
   flag(ctx, 130, 222, '#ffd94d');
+  rect(ctx, 172, 286, 20, 20, v.backpackColor ?? '#3d7dc4');
+  rect(ctx, 172, 286, 20, 7, 'rgba(0,0,0,0.2)');
+  rect(ctx, 178, 296, 8, 8, 'rgba(255,255,255,0.35)');
+  line(ctx, 172, 290, 166, 304, '#5a4632', 2);
   // campfire
   const fire = v.fireSize ?? 18;
   const logs = v.extraLog ? 4 : 3;
@@ -294,7 +528,16 @@ function paintForestCamp(ctx, v, rng) {
   }
   ellipse(ctx, 280, 312, fire, fire * 1.25, '#f59b3d');
   ellipse(ctx, 280, 316, fire * 0.6, fire * 0.85, '#ffd94d');
-  circle(ctx, 280, 296, 34, 'rgba(255,180,80,0.18)');
+  glow(ctx, 280, 306, 66, 'rgba(255,170,70,0.28)');
+  smoke(ctx, 282, 282, 4, 0.85);
+  sparkles(ctx, rng, 6, 258, 302, 262, 300, 'rgba(255,200,90,0.9)', 3.4);
+  // stone ring + sitting log with a mug
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    ellipse(ctx, 280 + Math.cos(a) * 36, 326 + Math.sin(a) * 9, 7, 4.4, '#8a95a8');
+  }
+  rect(ctx, 330, 330, 52, 11, '#7a5230'); ellipse(ctx, 382, 335, 6, 5.5, '#c9a06a');
+  rect(ctx, 344, 320, 9, 10, '#e84c3d');
   // kettle + lantern
   rect(ctx, 308, 276, 20, 16, v.kettleColor ?? '#9aa5b8');
   line(ctx, 312, 276, 318, 266, '#5a4632', 2);
@@ -314,16 +557,36 @@ function paintForestCamp(ctx, v, rng) {
     tri(ctx, 492, 292, 495, 284, 499, 291, '#e8873d');
     ellipse(ctx, 460, 300, 12, 6, '#f2ede2');
   }
-  for (let i = 0; i < 8; i++) circle(ctx, 40 + rng() * 480, 220 + rng() * 130, 2, 'rgba(255,240,150,0.85)');
+  const fireflies = v.fireflyCount ?? 8;
+  for (let i = 0; i < fireflies; i++) {
+    const fx = 40 + rng() * 480, fy = 220 + rng() * 130;
+    glow(ctx, fx, fy, 7, 'rgba(255,240,150,0.35)');
+    circle(ctx, fx, fy, 2, 'rgba(255,240,150,0.9)');
+  }
+  bush(ctx, 250, 366, 0.8, '#2f6b3f', '#b48ae8');
   for (let i = 0; i < 5; i++) flower(ctx, 380 + rng() * 160, 350 + rng() * 30, 0.7, '#b48ae8');
 }
 
 // ---------- 4. Kitchen Nook ----------
 function paintKitchenNook(ctx, v, rng) {
   rect(ctx, 0, 0, 560, 400, '#f7e8c9');
+  // wallpaper dot pattern + wainscot line
+  for (let i = 0; i < 40; i++) circle(ctx, 18 + (i % 10) * 56 + (Math.floor(i / 10) % 2) * 24, 26 + Math.floor(i / 10) * 66, 2.6, 'rgba(200,160,100,0.35)');
+  rect(ctx, 0, 252, 560, 6, '#e8cf9e');
   rect(ctx, 0, 300, 560, 100, '#c9a06a');
   ctx.strokeStyle = 'rgba(150,110,60,0.4)'; ctx.lineWidth = 2;
   for (let i = 0; i < 6; i++) line(ctx, i * 100, 300, i * 100 - 30, 400, 'rgba(150,110,60,0.4)', 2);
+  woodGrain(ctx, rng, 6, 306, 548, 86, 4);
+  // sunbeam from the window across the floor
+  ctx.fillStyle = 'rgba(255,230,160,0.35)';
+  ctx.beginPath(); ctx.moveTo(84, 192); ctx.lineTo(190, 192); ctx.lineTo(300, 372); ctx.lineTo(150, 372); ctx.closePath(); ctx.fill();
+  // framed picture + hanging pans on the back wall
+  rect(ctx, 430, 58, 58, 44, '#8a6a44'); rect(ctx, 436, 64, 46, 32, '#bfe6f2');
+  circle(ctx, 448, 76, 6, '#ffd94d'); tri(ctx, 438, 96, 462, 96, 450, 80, '#57b84c'); tri(ctx, 456, 96, 480, 96, 468, 82, '#3f8f43');
+  line(ctx, 330, 120, 420, 120, '#8a6a44', 3);
+  circle(ctx, 346, 140, 13, '#9aa5b8'); line(ctx, 346, 120, 346, 128, '#5a4632', 2.4);
+  circle(ctx, 378, 138, 10, '#7d8aa0'); line(ctx, 378, 120, 378, 129, '#5a4632', 2.4);
+  rect(ctx, 402, 126, 14, 20, '#c46a3d'); line(ctx, 409, 120, 409, 126, '#5a4632', 2.4);
   // window + curtains
   rect(ctx, 70, 60, 120, 130, '#bfe6f2');
   ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 5; ctx.strokeRect(70, 60, 120, 130);
@@ -343,8 +606,21 @@ function paintKitchenNook(ctx, v, rng) {
   const bookCols = ['#e84c3d', v.bookColor ?? '#3d9be8', '#ffd94d', '#57b84c'];
   bookCols.forEach((c, i) => rect(ctx, 46 + i * 16, 184, 13, 32, c));
   rect(ctx, 116, 192, 16, 24, '#bfe6f2'); rect(ctx, 118, 186, 12, 6, '#e84c3d');
+  // tile backsplash + jar row behind the counter
+  for (let i = 0; i < 8; i++) { rect(ctx, 168 + i * 40, 228, 36, 30, i % 2 ? '#cfe8dd' : '#e2f2e8'); ctx.strokeStyle = 'rgba(120,160,140,0.5)'; ctx.lineWidth = 1.4; ctx.strokeRect(168 + i * 40, 228, 36, 30); }
+  rect(ctx, 252, 240, 14, 20, '#bfe6f2'); rect(ctx, 254, 234, 10, 6, '#e8873d');
+  rect(ctx, 272, 244, 12, 16, '#f7c8d8'); rect(ctx, 274, 238, 8, 6, '#e84c3d');
   // counter + kettle + cups + fruit
-  rect(ctx, 160, 262, 330, 14, '#a5713d'); rect(ctx, 170, 276, 310, 60, '#f2d5a7');
+  shadow(ctx, 325, 338, 170, 8, 0.14);
+  rect(ctx, 160, 262, 330, 14, '#a5713d'); woodGrain(ctx, rng, 164, 264, 322, 10, 2);
+  rect(ctx, 170, 276, 310, 60, '#f2d5a7');
+  // cabinet doors + hanging towel (towel tint is a subtle variant)
+  ctx.strokeStyle = 'rgba(150,110,60,0.55)'; ctx.lineWidth = 2;
+  ctx.strokeRect(184, 284, 62, 44); ctx.strokeRect(262, 284, 62, 44); ctx.strokeRect(396, 284, 62, 44);
+  circle(ctx, 240, 306, 3, '#8a6a44'); circle(ctx, 318, 306, 3, '#8a6a44'); circle(ctx, 452, 306, 3, '#8a6a44');
+  rect(ctx, 338, 276, 22, 40, v.towelColor ?? '#7fc4a8');
+  rect(ctx, 338, 306, 22, 5, 'rgba(255,255,255,0.55)');
+  line(ctx, 338, 276, 360, 276, '#8a6a44', 2.4);
   rect(ctx, 196, 230, 30, 24, v.kettleColor ?? '#e84c3d');
   tri(ctx, 226, 238, 240, 232, 226, 248, v.kettleColor ?? '#e84c3d');
   line(ctx, 202, 230, 211, 218, '#5a4632', 2.5);
@@ -355,14 +631,24 @@ function paintKitchenNook(ctx, v, rng) {
   for (let i = 0; i < fruits; i++) circle(ctx, 406 + i * 13, 262, 8, i % 2 ? '#f59b3d' : '#e84c3d');
   // plant, rug, cat, stool
   const leaves = v.plantLeaves ?? 5;
-  rect(ctx, 472, 232, 28, 22, '#c46a3d');
+  rect(ctx, 472, 232, 28, 22, v.plantPotColor ?? '#c46a3d');
+  rect(ctx, 472, 232, 28, 5, 'rgba(0,0,0,0.18)');
   for (let i = 0; i < leaves; i++) {
     const a = -Math.PI / 2 + (i - (leaves - 1) / 2) * 0.45;
     ellipse(ctx, 486 + Math.cos(a) * 16, 224 + Math.sin(a) * 16, 7, 12, '#4e9e4e');
   }
   ellipse(ctx, 280, 356, 120, 26, v.rugColor ?? '#e84c3d');
   ellipse(ctx, 280, 356, 84, 17, 'rgba(255,255,255,0.35)');
-  if (v.catVisible ?? true) cat(ctx, 96, 326, 1.1, '#5a5a6a');
+  // rug fringe + diamond motif
+  ctx.strokeStyle = 'rgba(120,70,40,0.6)'; ctx.lineWidth = 1.6;
+  for (let i = 0; i < 9; i++) line(ctx, 176 + i * 26, 374, 176 + i * 26, 382, 'rgba(120,70,40,0.6)', 1.6);
+  tri(ctx, 268, 356, 292, 356, 280, 346, 'rgba(255,255,255,0.5)');
+  tri(ctx, 268, 356, 292, 356, 280, 366, 'rgba(255,255,255,0.5)');
+  if (v.catVisible ?? true) { shadow(ctx, 96, 338, 20, 4, 0.18); cat(ctx, 96, 326, 1.1, '#5a5a6a'); }
+  // milk bottle + bread box on the floor-side counter end
+  rect(ctx, 502, 244, 12, 18, '#ffffff'); rect(ctx, 505, 238, 6, 6, '#e84c3d');
+  rect(ctx, 440, 246, 34, 16, '#b07f45'); line(ctx, 440, 254, 474, 254, '#8a6a44', 2);
+  shadow(ctx, 492, 340, 26, 4, 0.16);
   rect(ctx, 470, 300, 44, 8, '#8a6a44'); rect(ctx, 476, 308, 7, 30, '#7a5230'); rect(ctx, 502, 308, 7, 30, '#7a5230');
   circle(ctx, 492, 296, 10, '#ffd94d');
   for (let i = 0; i < 4; i++) circle(ctx, 220 + i * 40, 300, 3, '#8a6a44');
@@ -370,11 +656,21 @@ function paintKitchenNook(ctx, v, rng) {
 
 // ---------- 5. Garden Party ----------
 function paintGardenParty(ctx, v, rng) {
-  sky(ctx, '#8fd0f0', '#d6f0f7', '#fff6d9');
+  sky(ctx, '#84c8ee', '#dcf3f8', '#fff3c9');
+  glow(ctx, 80, 64, 64, 'rgba(255,205,90,0.45)');
   sun(ctx, 80, 64, 22, v.sunRays ?? true);
   cloud(ctx, 300, 60, 1); cloud(ctx, 470, 96, 0.8);
+  cloud(ctx, 180, 110, 0.6, 'rgba(255,255,255,0.8)');
+  gull(ctx, 380, 70, 0.65); gull(ctx, 420, 88, 0.55);
   rect(ctx, 0, 260, 560, 140, '#7ec46a');
   ellipse(ctx, 280, 330, 300, 70, '#8fd07c');
+  // lawn texture: tufts, clover dots, cloud shadows, stepping stones
+  grassTufts(ctx, rng, 30, 6, 554, 286, 392, '#4e9e4e');
+  speckle(ctx, rng, 0, 286, 560, 104, 26, 'rgba(60,130,60,0.35)', 1.8);
+  ellipse(ctx, 150, 320, 70, 12, 'rgba(70,130,70,0.18)');
+  ellipse(ctx, 440, 344, 84, 13, 'rgba(70,130,70,0.16)');
+  for (let i = 0; i < 4; i++) ellipse(ctx, 250 + i * 30, 352 + (i % 2) * 10, 12, 5, '#d9d3c4');
+  bush(ctx, 120, 292, 1.0); bush(ctx, 430, 296, 0.9, '#57b84c', '#ffd94d');
   // fence
   for (let i = 0; i < 14; i++) {
     if (i === 12 && !(v.fencePlank ?? true)) continue;
@@ -389,8 +685,28 @@ function paintGardenParty(ctx, v, rng) {
   rect(ctx, bx - 16, 176, 32, 34, '#e8873d');
   tri(ctx, bx - 20, 176, bx + 20, 176, bx, 158, '#c9573d');
   circle(ctx, bx, 192, 6, '#3a2a1a');
+  // bird perched on the fence (variant) + party balloon (variant)
+  if (v.fenceBird) {
+    ellipse(ctx, 258, 252, 9, 6.5, '#3d9be8'); circle(ctx, 266, 247, 4.6, '#3d9be8');
+    tri(ctx, 270, 247, 276, 249, 270, 251, '#f59b3d');
+    line(ctx, 256, 258, 256, 264, '#5a4632', 1.8);
+  }
+  if (v.partyBalloon) {
+    ellipse(ctx, 178, 140, 12, 15, '#e84c3d');
+    ellipse(ctx, 174, 134, 4, 6, 'rgba(255,255,255,0.5)');
+    line(ctx, 178, 155, 186, 196, 'rgba(90,70,50,0.7)', 1.4);
+  }
+  // garden gnome + watering can
+  tri(ctx, 508, 344, 532, 344, 520, 318, '#e84c3d');
+  circle(ctx, 520, 348, 7, '#f2c9a0'); rect(ctx, 512, 352, 16, 14, '#3d7dc4');
+  ellipse(ctx, 520, 356, 6, 5, '#ffffff');
+  ellipse(ctx, 66, 352, 12, 9, '#7fc4a8'); line(ctx, 76, 348, 88, 342, '#7fc4a8', 3.4);
+  ctx.strokeStyle = '#7fc4a8'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(66, 346, 8, Math.PI, 0); ctx.stroke();
   // party table
+  shadow(ctx, 305, 328, 92, 8, 0.16);
   rect(ctx, 220, 268, 170, 12, '#ffffff'); rect(ctx, 232, 280, 10, 44, '#c9c9c9'); rect(ctx, 368, 280, 10, 44, '#c9c9c9');
+  rect(ctx, 220, 276, 170, 5, '#f7c8d8');
   tri(ctx, 252, 180, 408, 180, 330, 128, v.umbrellaColor ?? '#e87ab0');
   line(ctx, 330, 180, 330, 268, '#5a4632', 3);
   // teapot + cake + cups
@@ -401,6 +717,12 @@ function paintGardenParty(ctx, v, rng) {
   rect(ctx, 338, 252, 44, 16, '#f7c8d8'); rect(ctx, 338, 244, 44, 9, '#ffffff');
   for (let i = 0; i < slices; i++) circle(ctx, 348 + i * 13, 241, 4, '#e84c3d');
   rect(ctx, 246, 256, 14, 11, '#ffffff'); rect(ctx, 316, 256, 14, 11, '#ffffff');
+  // lemonade pitcher + plates + cake stand shadow
+  shadow(ctx, 360, 272, 26, 4, 0.18);
+  ellipse(ctx, 268, 254, 9, 12, '#ffe98a'); rect(ctx, 264, 240, 8, 5, '#f2c14e');
+  ellipse(ctx, 268, 244, 5, 3, '#fff3c9');
+  ellipse(ctx, 238, 266, 10, 3.4, '#ffffff'); ellipse(ctx, 382, 266, 10, 3.4, '#ffffff');
+  circle(ctx, 382, 264, 3, '#e87ab0');
   // roses + flowers
   const roses = v.flowerCount ?? 7;
   for (let i = 0; i < roses; i++) flower(ctx, 60 + i * 30 + rng() * 8, 348 + rng() * 26, 1.1, i === 2 ? (v.roseColor ?? '#e84c3d') : '#e87ab0');
@@ -429,10 +751,18 @@ function paintGardenParty(ctx, v, rng) {
 
 // ---------- 6. Beach Day ----------
 function paintBeachDay(ctx, v, rng) {
-  sky(ctx, '#6fc3ec', '#bfe9f7', '#eafaf2');
+  sky(ctx, '#66bde9', '#c2ecf7', '#eafaf2');
+  glow(ctx, 490, 60, 70, 'rgba(255,205,90,0.5)');
   sun(ctx, 490, 60, 24); cloud(ctx, 140, 64, 1);
   if (v.extraCloud) cloud(ctx, 120, 70, 1.1);
-  cloud(ctx, 330, 90, 0.8);
+  cloud(ctx, 330, 90, 0.8); cloud(ctx, 60, 120, 0.6, 'rgba(255,255,255,0.8)');
+  // kite with a ribbon tail
+  tri(ctx, 210, 60, 232, 82, 210, 104, '#e87ab0'); tri(ctx, 210, 60, 188, 82, 210, 104, '#3d9be8');
+  ctx.strokeStyle = 'rgba(90,70,50,0.6)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(210, 104); ctx.quadraticCurveTo(196, 130, 206, 152); ctx.stroke();
+  tri(ctx, 200, 122, 210, 122, 205, 130, '#ffd94d'); tri(ctx, 200, 140, 210, 140, 205, 148, '#e84c3d');
+  // distant island
+  ellipse(ctx, 90, 196, 46, 9, '#5da87a'); ellipse(ctx, 90, 190, 26, 7, '#6fba8a');
   const gulls = v.gullCount ?? 3;
   for (let i = 0; i < gulls; i++) gull(ctx, 300 + i * 40, 84 + (i % 2) * 18, 0.9);
   // sea + shore
@@ -446,6 +776,15 @@ function paintBeachDay(ctx, v, rng) {
     ctx.stroke();
   }
   rect(ctx, 0, 296, 560, 104, '#f7e3ae');
+  // wet-sand band, sand speckle, footprints and sea glitter
+  rect(ctx, 0, 296, 560, 12, '#eed49a');
+  speckle(ctx, rng, 0, 310, 560, 84, 44, 'rgba(190,155,90,0.4)', 1.7);
+  waterGlitter(ctx, rng, 490, 196, 286, 18, 30);
+  sparkles(ctx, rng, 7, 20, 540, 200, 280, 'rgba(255,255,255,0.6)', 4);
+  for (let i = 0; i < 5; i++) {
+    ellipse(ctx, 250 + i * 16, 372 - i * 4, 4.4, 6.4, 'rgba(190,155,90,0.55)');
+    ellipse(ctx, 258 + i * 16, 378 - i * 4, 4.4, 6.4, 'rgba(190,155,90,0.55)');
+  }
   boat(ctx, 450, 196, 1.1, '#ffffff', v.sailColor ?? '#3d9be8');
   boat(ctx, 250, 216, 0.8, '#c9573d', '#ffffff');
   // lifeguard tower
@@ -453,10 +792,29 @@ function paintBeachDay(ctx, v, rng) {
   rect(ctx, 56, 158, 48, 32, '#f7e8c9'); tri(ctx, 50, 158, 110, 158, 80, 136, '#c9573d');
   if (v.towerFlag ?? true) flag(ctx, 80, 136, '#e84c3d');
   windowRect(ctx, 70, 166, 20, 16, false);
-  // umbrella + towel
+  // lifeguard ring on the tower + palm tree with coconuts
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(96, 228, 9, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#e84c3d'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(96, 228, 9, -0.4, 0.7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(96, 228, 9, 2.6, 3.7); ctx.stroke();
+  ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(536, 300); ctx.quadraticCurveTo(524, 240, 500, 206); ctx.stroke();
+  ctx.strokeStyle = '#3f9e57'; ctx.lineWidth = 4;
+  for (const [dx, dy] of [[-44, -16], [-26, -30], [2, -34], [26, -24], [40, -6]]) {
+    ctx.beginPath(); ctx.moveTo(500, 206);
+    ctx.quadraticCurveTo(500 + dx * 0.6, 206 + dy, 500 + dx, 206 + dy + 16); ctx.stroke();
+  }
+  circle(ctx, 494, 212, 5.5, '#7a5230'); circle(ctx, 506, 212, 5.5, '#7a5230'); circle(ctx, 500, 218, 5, '#8a6a44');
+  shadow(ctx, 536, 304, 18, 4, 0.18);
+  // umbrella + towel (towel tint is a variant)
+  shadow(ctx, 150, 292, 56, 7, 0.16);
   tri(ctx, 88, 224, 212, 224, 150, 176, v.umbrellaColor ?? '#e84c3d');
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(100 + i * 25, 224, 12, 0, Math.PI); ctx.fill(); }
   line(ctx, 150, 224, 158, 282, '#5a4632', 3);
-  rect(ctx, 110, 288, 90, 34, '#3d9be8'); rect(ctx, 110, 298, 90, 8, '#ffffff'); rect(ctx, 110, 312, 90, 8, '#ffffff');
+  rect(ctx, 110, 288, 90, 34, v.towelColor ?? '#3d9be8'); rect(ctx, 110, 298, 90, 8, '#ffffff'); rect(ctx, 110, 312, 90, 8, '#ffffff');
+  ctx.strokeStyle = 'rgba(90,70,50,0.5)'; ctx.lineWidth = 1.4;
+  for (let i = 0; i < 6; i++) line(ctx, 116 + i * 15, 322, 116 + i * 15, 328, 'rgba(90,70,50,0.5)', 1.4);
   // ball, bucket, shells, crab, starfish, castle
   const bx = 320 + (v.ballShift ?? 0);
   circle(ctx, bx, 308, 15, '#ffffff');
@@ -481,15 +839,32 @@ function paintBeachDay(ctx, v, rng) {
   rect(ctx, 448, 272, 46, 26, '#eed49a'); rect(ctx, 458, 256, 26, 18, '#eed49a');
   if (v.castleFlag) flag(ctx, 471, 256, '#3d9be8');
   circle(ctx, 471, 288, 6, '#d9b77c');
+  // castle moat + turret caps + cooler box (cooler tint is a variant)
+  ctx.strokeStyle = '#7fd0e8'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.ellipse(471, 302, 34, 8, 0, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
+  tri(ctx, 456, 256, 486, 256, 471, 244, '#e2c98a');
+  shadow(ctx, 262, 344, 20, 4, 0.18);
+  rect(ctx, 246, 326, 32, 17, v.coolerColor ?? '#e84c3d');
+  rect(ctx, 246, 322, 32, 6, '#ffffff');
+  line(ctx, 254, 322, 270, 322, '#9aa5b8', 2.4);
+  grassTufts(ctx, rng, 8, 8, 120, 350, 392, '#7a9e4e');
   for (let i = 0; i < 5; i++) flower(ctx, 20 + rng() * 90, 360 + rng() * 24, 0.7, '#e87ab0');
 }
 
 // ---------- 7. Library Corner ----------
 function paintLibraryCorner(ctx, v, rng) {
   rect(ctx, 0, 0, 560, 400, '#e8d3ae');
+  // wall paneling + crown molding
+  ctx.strokeStyle = 'rgba(170,135,85,0.5)'; ctx.lineWidth = 2;
+  ctx.strokeRect(252, 120, 70, 90); ctx.strokeRect(336, 120, 70, 90);
+  rect(ctx, 0, 0, 560, 12, '#d9bd8a');
   rect(ctx, 0, 310, 560, 90, '#a5713d');
   ctx.strokeStyle = 'rgba(110,75,40,0.45)'; ctx.lineWidth = 2;
   for (let i = 0; i < 6; i++) line(ctx, 0, 322 + i * 14, 560, 322 + i * 14, 'rgba(110,75,40,0.4)', 2);
+  woodGrain(ctx, rng, 6, 316, 548, 76, 4);
+  // framed portrait between shelves and window
+  rect(ctx, 356, 52, 46, 58, '#7a5230'); rect(ctx, 361, 57, 36, 48, '#f2e3c4');
+  circle(ctx, 379, 76, 9, '#e8b98a'); ellipse(ctx, 379, 98, 13, 8, '#7d4fc9');
   // bookshelves
   const shelfCols = ['#e84c3d', '#3d9be8', '#ffd94d', '#57b84c', '#7d4fc9', '#e8873d'];
   for (let s = 0; s < 3; s++) {
@@ -497,8 +872,15 @@ function paintLibraryCorner(ctx, v, rng) {
     rect(ctx, 30, y + 34, 200, 8, '#7a5230');
     for (let i = 0; i < 9; i++) {
       const c = (s === 1 && i === 4) ? (v.bookColor ?? '#3d9be8') : shelfCols[(i + s * 3) % 6];
-      rect(ctx, 38 + i * 21, y + 34 - 30 - (i % 3) * 3, 17, 30 + (i % 3) * 3, c);
+      const bh = 30 + (i % 3) * 3;
+      rect(ctx, 38 + i * 21, y + 34 - bh, 17, bh, c);
+      rect(ctx, 38 + i * 21, y + 34 - bh + 4, 17, 2.4, 'rgba(255,230,160,0.75)');
+      rect(ctx, 38 + i * 21, y + 34 - 8, 17, 2.4, 'rgba(255,230,160,0.55)');
     }
+    // leaning book + small vase at the shelf end
+    ctx.save(); ctx.translate(224, y + 34); ctx.rotate(0.22);
+    rect(ctx, -6, -28, 12, 28, '#c9573d'); ctx.restore();
+    ellipse(ctx, 214, y + 26, 5, 8, '#7fc4a8');
   }
   // ladder
   const lx = 90 + (v.ladderShift ?? 0);
@@ -510,6 +892,11 @@ function paintLibraryCorner(ctx, v, rng) {
   line(ctx, 482, 56, 482, 166, '#7a5230', 3);
   if (v.windowMoon) { circle(ctx, 500, 86, 13, '#f5efce'); circle(ctx, 506, 82, 11, '#24305e'); }
   scatterStars(ctx, rng, 8, 150);
+  // window curtains + sill plant
+  rect(ctx, 434, 50, 16, 120, '#7d4fc9'); rect(ctx, 514, 50, 16, 120, '#7d4fc9');
+  rect(ctx, 430, 44, 104, 9, '#7a5230');
+  rect(ctx, 496, 158, 20, 14, '#c46a3d');
+  circle(ctx, 501, 154, 5, '#4e9e4e'); circle(ctx, 511, 152, 5.4, '#57b84c'); circle(ctx, 506, 148, 4.4, '#4e9e4e');
   // clock
   clockFace(ctx, 280, 70, 24, v.clockHour ?? 5);
   // reading lamp + armchair + table
@@ -537,18 +924,45 @@ function paintLibraryCorner(ctx, v, rng) {
     rect(ctx, 58, 272, 24, 20, '#c46a3d');
     for (let i = 0; i < 5; i++) ellipse(ctx, 70 + (i - 2) * 8, 262 - Math.abs(i - 2) * -4, 6, 11, '#4e9e4e');
   }
-  ellipse(ctx, 280, 352, 130, 24, '#7d4fc9'); ellipse(ctx, 280, 352, 92, 15, 'rgba(255,255,255,0.22)');
+  ellipse(ctx, 280, 352, 130, 24, '#7d4fc9');
+  ellipse(ctx, 280, 352, 92, 15, v.rugInner ?? 'rgba(255,255,255,0.22)');
+  // rug border dots + cat cushion + dust sparkles in the lamplight
+  for (let i = 0; i < 10; i++) circle(ctx, 176 + i * 23, 340 + Math.sin(i * 1.2) * 3, 2.4, 'rgba(255,230,160,0.7)');
+  ellipse(ctx, 170, 344, 26, 8, '#c9573d');
+  sparkles(ctx, rng, 8, 220, 340, 190, 290, 'rgba(255,235,180,0.55)', 3.2);
   if (v.catVisible ?? true) cat(ctx, 170, 338, 1.05, '#e8873d');
-  rect(ctx, 240, 330, 30, 8, '#e84c3d'); rect(ctx, 244, 322, 26, 8, '#3d9be8');
+  // floor book stack (height is a variant)
+  shadow(ctx, 255, 342, 24, 4, 0.18);
+  const stack = v.bookStack ?? 2;
+  const stackCols = ['#e84c3d', '#3d9be8', '#57b84c', '#ffd94d'];
+  for (let i = 0; i < stack; i++) rect(ctx, 240 + (i % 2) * 4, 330 - i * 8, 30 - (i % 2) * 4, 8, stackCols[i % 4]);
+  // reading glasses left on the side table
+  ctx.strokeStyle = '#3a3a4a'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(406, 268, 5, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(420, 268, 5, 0, Math.PI * 2); ctx.stroke();
+  line(ctx, 411, 268, 415, 268, '#3a3a4a', 1.8);
 }
 
 // ---------- 8. Winter Village ----------
 function paintWinterVillage(ctx, v, rng) {
-  sky(ctx, '#2a3560', '#46548c', '#8fa3cc');
+  sky(ctx, '#26305c', '#4a5c96', '#93a8d2');
   scatterStars(ctx, rng, 30, 170);
-  if (v.moonVisible ?? true) { circle(ctx, 90, 64, 22, '#f5efce'); circle(ctx, 82, 58, 4, '#e2d9b8'); }
+  sparkles(ctx, rng, 6, 20, 540, 14, 150, 'rgba(255,246,201,0.65)', 4.6);
+  glow(ctx, 90, 64, 54, 'rgba(240,235,200,0.32)');
+  if (v.moonVisible ?? true) { circle(ctx, 90, 64, 22, '#f5efce'); circle(ctx, 82, 58, 4, '#e2d9b8'); circle(ctx, 98, 72, 3, '#e2d9b8'); }
+  // snowy hills behind the village
+  ellipse(ctx, 120, 268, 190, 34, '#dbe7f5'); ellipse(ctx, 440, 262, 220, 40, '#e4eef9');
   rect(ctx, 0, 262, 560, 138, '#eef3fa');
   ellipse(ctx, 280, 320, 300, 60, '#ffffff');
+  // frozen pond with a shine streak
+  ellipse(ctx, 96, 356, 62, 15, '#bfe0f2');
+  ellipse(ctx, 82, 352, 30, 5, 'rgba(255,255,255,0.75)');
+  sparkles(ctx, rng, 5, 44, 148, 346, 364, 'rgba(255,255,255,0.9)', 3.4);
+  // fence row along the lane
+  for (let i = 0; i < 6; i++) rect(ctx, 356 + i * 22, 316, 5, 20, '#8a6a44');
+  rect(ctx, 352, 322, 118, 4, '#8a6a44');
+  // chimney smoke over the big house
+  rect(ctx, 344, 158, 11, 18, '#9a9a9a'); smoke(ctx, 350, 154, 4, 0.85);
   // houses with lit windows
   const litWindows = v.windowLit ?? 5;
   let litSeen = 0;
@@ -574,6 +988,22 @@ function paintWinterVillage(ctx, v, rng) {
   for (let i = 0; i < 8; i++) circle(ctx, 440 + rng() * 40, 190 + rng() * 80, 3.5, baubles[i % 4]);
   if (v.treeStar ?? true) star(ctx, 460, 132, 10, '#ffd94d');
   pine(ctx, 200, 292, 1.5, '#35754f'); pine(ctx, 530, 296, 1.3, '#35754f');
+  // snow caps on the pines + gift boxes under the big tree (gift tint is a variant)
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(200, 232, 9, Math.PI, 0); ctx.fill();
+  ctx.beginPath(); ctx.arc(530, 246, 8, Math.PI, 0); ctx.fill();
+  ctx.beginPath(); ctx.arc(460, 158, 11, Math.PI, 0); ctx.fill();
+  shadow(ctx, 460, 304, 34, 5, 0.14);
+  rect(ctx, 436, 292, 20, 14, v.giftColor ?? '#e84c3d');
+  line(ctx, 446, 292, 446, 306, '#ffd94d', 2.6); line(ctx, 436, 299, 456, 299, '#ffd94d', 2.2);
+  rect(ctx, 462, 296, 16, 11, '#3d9be8'); line(ctx, 470, 296, 470, 307, '#ffffff', 2.2);
+  // footprints crossing the snow (variant)
+  if (v.footprints) {
+    for (let i = 0; i < 5; i++) {
+      ellipse(ctx, 196 + i * 15, 352 - i * 3, 4, 6, 'rgba(160,180,210,0.7)');
+      ellipse(ctx, 204 + i * 15, 358 - i * 3, 4, 6, 'rgba(160,180,210,0.7)');
+    }
+  }
   // snowman
   const sx = 150 + (v.snowmanShift ?? 0);
   circle(ctx, sx, 310, 24, '#ffffff'); circle(ctx, sx, 272, 17, '#ffffff'); circle(ctx, sx, 244, 12, '#ffffff');
@@ -583,20 +1013,44 @@ function paintWinterVillage(ctx, v, rng) {
   if (v.snowmanHat ?? true) { rect(ctx, sx - 13, 232, 26, 4, '#3a3a4a'); rect(ctx, sx - 8, 218, 16, 14, '#3a3a4a'); }
   line(ctx, sx - 14, 272, sx - 34, 256, '#7a5230', 3); line(ctx, sx + 14, 272, sx + 32, 258, '#7a5230', 3);
   // sled, lamp, robin, snowfall
+  shadow(ctx, 260, 348, 34, 4, 0.14);
   rect(ctx, 232, 330, 56, 8, v.sledColor ?? '#e84c3d');
   line(ctx, 236, 344, 284, 344, '#9aa5b8', 3); line(ctx, 244, 338, 244, 344, '#9aa5b8', 3); line(ctx, 276, 338, 276, 344, '#9aa5b8', 3);
+  // sled tracks trailing off
+  ctx.strokeStyle = 'rgba(170,190,220,0.8)'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(288, 346); ctx.quadraticCurveTo(330, 352, 366, 346); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(288, 352); ctx.quadraticCurveTo(330, 358, 366, 352); ctx.stroke();
   line(ctx, 60, 262, 60, 214, '#3a3a4a', 4);
+  if (v.lampOn ?? true) glow(ctx, 60, 208, 30, 'rgba(255,225,120,0.45)');
   circle(ctx, 60, 208, 9, (v.lampOn ?? true) ? '#ffe98a' : '#8a8a9a');
+  tri(ctx, 50, 202, 70, 202, 60, 194, '#ffffff');
+  // second lamp + snow sparkle field
+  line(ctx, 300, 300, 300, 262, '#3a3a4a', 3.4);
+  glow(ctx, 300, 256, 24, 'rgba(255,225,120,0.4)');
+  circle(ctx, 300, 256, 7, '#ffe98a');
+  sparkles(ctx, rng, 10, 10, 550, 290, 392, 'rgba(255,255,255,0.85)', 3.2);
   if (v.extraBird) { ellipse(ctx, 480, 256, 9, 7, '#e84c3d'); circle(ctx, 488, 250, 4.5, '#c9573d'); tri(ctx, 492, 250, 498, 252, 492, 254, '#f59b3d'); }
   for (let i = 0; i < 26; i++) circle(ctx, rng() * 560, rng() * 400, 1.6 + rng() * 1.6, 'rgba(255,255,255,0.85)');
 }
 
 // ---------- 9. Space Dock ----------
 function paintSpaceDock(ctx, v, rng) {
-  sky(ctx, '#0b1026', '#141c3d', '#24305e');
+  sky(ctx, '#090e24', '#131b3d', '#263462');
+  // nebula washes for depth
+  glow(ctx, 150, 90, 130, 'rgba(110,70,190,0.3)');
+  glow(ctx, 430, 180, 120, 'rgba(40,140,170,0.26)');
+  glow(ctx, 300, 40, 90, 'rgba(200,90,150,0.18)');
   const stars = v.starCount ?? 14;
   scatterStars(ctx, rng, stars, 260);
   for (let i = 0; i < 5; i++) star(ctx, 40 + rng() * 480, 30 + rng() * 160, 4 + rng() * 3);
+  sparkles(ctx, rng, 8, 16, 544, 14, 230, 'rgba(220,235,255,0.75)', 4.6);
+  // tiny Earth rising (variant)
+  if (v.earthVisible) {
+    glow(ctx, 300, 62, 26, 'rgba(110,190,240,0.4)');
+    circle(ctx, 300, 62, 13, '#3d9be8');
+    ellipse(ctx, 295, 58, 6, 4, '#57b84c'); ellipse(ctx, 306, 67, 5, 3.4, '#57b84c');
+    ellipse(ctx, 298, 52, 7, 2.6, 'rgba(255,255,255,0.8)');
+  }
   if (v.cometVisible) {
     circle(ctx, 120, 70, 6, '#bfe9f7');
     line(ctx, 120, 70, 70, 44, 'rgba(140,210,240,0.7)', 4);
@@ -607,9 +1061,21 @@ function paintSpaceDock(ctx, v, rng) {
   ellipse(ctx, 448, 92, 12, 7, 'rgba(255,255,255,0.25)'); ellipse(ctx, 472, 112, 9, 5, 'rgba(0,0,0,0.18)');
   ctx.strokeStyle = 'rgba(255,217,77,0.8)'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.ellipse(460, 104, 56, 13, -0.25, 0, Math.PI * 2); ctx.stroke();
+  // distant moon mountains
+  ctx.fillStyle = 'rgba(110,122,148,0.75)';
+  ctx.beginPath(); ctx.moveTo(0, 342); ctx.lineTo(70, 300); ctx.lineTo(140, 338);
+  ctx.lineTo(230, 306); ctx.lineTo(320, 340); ctx.lineTo(420, 312); ctx.lineTo(560, 342);
+  ctx.closePath(); ctx.fill();
   // moon surface
   ellipse(ctx, 280, 430, 340, 90, '#9aa5b8');
   rect(ctx, 0, 340, 560, 60, '#8a95a8');
+  speckle(ctx, rng, 0, 344, 560, 50, 36, 'rgba(90,100,120,0.5)', 2);
+  speckle(ctx, rng, 0, 344, 560, 50, 18, 'rgba(220,228,240,0.4)', 1.5);
+  // astronaut boot prints trailing to the flag
+  for (let i = 0; i < 5; i++) {
+    ellipse(ctx, 310 - i * 18, 344 + i * 2, 4.6, 3, 'rgba(90,100,120,0.65)');
+    ellipse(ctx, 302 - i * 18, 350 + i * 2, 4.6, 3, 'rgba(90,100,120,0.65)');
+  }
   const craters = v.extraCrater ? 4 : 3;
   for (let i = 0; i < craters; i++) {
     const x = 60 + i * 130 + rng() * 30, y = 356 + rng() * 26;
@@ -625,6 +1091,14 @@ function paintSpaceDock(ctx, v, rng) {
   tri(ctx, rx - 22, 262, rx - 40, 300, rx - 18, 296, '#e84c3d');
   tri(ctx, rx + 22, 262, rx + 40, 300, rx + 18, 296, '#e84c3d');
   rect(ctx, rx - 22, 256, 44, 8, '#3d9be8');
+  // hull shading, rivets, launch-pad smoke and pad lights
+  ctx.fillStyle = 'rgba(0,0,0,0.08)';
+  ctx.beginPath(); ctx.ellipse(rx + 9, 230, 11, 58, 0, -Math.PI / 2, Math.PI / 2); ctx.fill();
+  circle(ctx, rx - 12, 240, 2, '#9aa5b8'); circle(ctx, rx + 12, 240, 2, '#9aa5b8'); circle(ctx, rx, 248, 2, '#9aa5b8');
+  shadow(ctx, rx, 322, 44, 7, 0.3);
+  rect(ctx, rx - 38, 314, 76, 9, '#5a6a8a');
+  smoke(ctx, rx - 30, 308, 4, 1.1); smoke(ctx, rx + 32, 310, 3, 0.95);
+  circle(ctx, rx - 34, 318, 3, '#ffd94d'); circle(ctx, rx + 34, 318, 3, '#ffd94d');
   // antenna tower
   line(ctx, 90, 340, 90, 168, '#9aa5b8', 4);
   line(ctx, 74, 300, 106, 262, '#9aa5b8', 2); line(ctx, 106, 300, 74, 262, '#9aa5b8', 2);
@@ -649,13 +1123,37 @@ function paintSpaceDock(ctx, v, rng) {
   rect(ctx, 398, 292, 44, 16, v.roverColor ?? '#e8873d');
   circle(ctx, 408, 312, 7, '#3a3a4a'); circle(ctx, 420, 312, 7, '#3a3a4a'); circle(ctx, 432, 312, 7, '#3a3a4a');
   line(ctx, 436, 292, 444, 274, '#9aa5b8', 2.5); circle(ctx, 445, 272, 4, '#e84c3d');
+  // rover wheel tracks + supply crates (crate tint is a variant)
+  ctx.strokeStyle = 'rgba(90,100,120,0.55)'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(396, 320); ctx.quadraticCurveTo(360, 330, 330, 326); ctx.stroke();
+  shadow(ctx, 258, 332, 26, 4, 0.25);
+  rect(ctx, 242, 312, 22, 18, v.crateColor ?? '#c9a86a');
+  rect(ctx, 242, 319, 22, 4, 'rgba(0,0,0,0.2)');
+  rect(ctx, 248, 298, 17, 14, '#b8935a'); line(ctx, 248, 305, 265, 305, 'rgba(0,0,0,0.2)', 2.4);
+  // signal arcs from the antenna dish
+  ctx.strokeStyle = 'rgba(140,210,240,0.6)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(90, 150, 22, Math.PI * 1.05, Math.PI * 1.45); ctx.stroke();
+  ctx.beginPath(); ctx.arc(90, 150, 32, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke();
 }
 
 // ---------- 10. Festival Night ----------
 function paintFestivalNight(ctx, v, rng) {
-  sky(ctx, '#1a1440', '#2c2060', '#4a2a6e');
+  sky(ctx, '#171138', '#2e2266', '#54307a');
+  glow(ctx, 280, 120, 190, 'rgba(150,90,200,0.16)');
   scatterStars(ctx, rng, 34, 200);
+  sparkles(ctx, rng, 7, 16, 544, 12, 180, 'rgba(255,246,201,0.7)', 4.4);
   if (v.extraStar) star(ctx, 90, 60, 9);
+  glow(ctx, 70, 70, 46, 'rgba(240,235,200,0.3)');
+  // second, smaller firework (variant)
+  if (v.firework2) {
+    const fx = 300, fy = 58;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.3;
+      line(ctx, fx + Math.cos(a) * 6, fy + Math.sin(a) * 6, fx + Math.cos(a) * 22, fy + Math.sin(a) * 22, i % 2 ? '#7fd0e8' : '#57b84c', 2.2);
+      circle(ctx, fx + Math.cos(a) * 25, fy + Math.sin(a) * 25, 2, '#ffffff');
+    }
+    circle(ctx, fx, fy, 3, '#ffffff');
+  }
   if ((v.moonPhase ?? 'crescent') === 'full') circle(ctx, 70, 70, 20, '#f5efce');
   else { circle(ctx, 70, 70, 20, '#f5efce'); circle(ctx, 80, 64, 17, '#221a4e'); }
   if (v.fireworkVisible ?? true) {
@@ -669,6 +1167,11 @@ function paintFestivalNight(ctx, v, rng) {
   }
   rect(ctx, 0, 300, 560, 100, '#241a4a');
   ellipse(ctx, 280, 352, 300, 46, '#2e2260');
+  // confetti on the ground + warm light pools
+  const confetti = ['#e84c3d', '#ffd94d', '#3d9be8', '#57b84c', '#e87ab0'];
+  for (let i = 0; i < 26; i++) rect(ctx, rng() * 552, 308 + rng() * 84, 5, 2.6, confetti[i % 5]);
+  glow(ctx, 150, 322, 70, 'rgba(255,200,100,0.14)');
+  glow(ctx, 460, 326, 66, 'rgba(255,200,100,0.13)');
   // ferris wheel
   const wx = 150, wy = 190;
   ctx.strokeStyle = v.wheelColor ?? '#e87ab0'; ctx.lineWidth = 4;
@@ -682,12 +1185,30 @@ function paintFestivalNight(ctx, v, rng) {
   }
   circle(ctx, wx, wy, 8, '#ffd94d');
   line(ctx, wx, wy, wx - 40, 310, '#c9d4e4', 4); line(ctx, wx, wy, wx + 40, 310, '#c9d4e4', 4);
-  // string lights
+  // rim bulbs + cabin window glints
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    circle(ctx, wx + Math.cos(a) * 78, wy + Math.sin(a) * 78, 2.8, i % 2 ? '#ffe98a' : '#ffffff');
+  }
+  glow(ctx, wx, wy, 96, 'rgba(255,190,220,0.12)');
+  // ticket booth
+  rect(ctx, 262, 278, 44, 44, '#7d4fc9');
+  tri(ctx, 258, 278, 310, 278, 284, 260, '#e87ab0');
+  rect(ctx, 274, 292, 20, 16, '#ffe9a3');
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('TIX', 284, 287);
+  // string lights (two swags; lower swag tint is a variant)
   ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(240, 70); ctx.quadraticCurveTo(360, 116, 520, 76); ctx.stroke();
   for (let i = 0; i < 9; i++) {
     const t = i / 8, x = 246 + t * 266, y = 72 + Math.sin(t * Math.PI) * 22;
+    glow(ctx, x, y + 6, 11, 'rgba(255,220,130,0.35)');
     circle(ctx, x, y + 6, 4.5, i % 2 ? '#ffd94d' : (v.stringColor ?? '#e87ab0'));
+  }
+  ctx.beginPath(); ctx.moveTo(250, 118); ctx.quadraticCurveTo(360, 156, 510, 122); ctx.stroke();
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7, x = 256 + t * 246, y = 120 + Math.sin(t * Math.PI) * 18;
+    circle(ctx, x, y + 5, 3.8, i % 2 ? (v.string2Color ?? '#7fd0e8') : '#ffd94d');
   }
   // balloons
   const balloons = v.balloonCount ?? 5;
@@ -695,6 +1216,7 @@ function paintFestivalNight(ctx, v, rng) {
   for (let i = 0; i < balloons; i++) {
     const x = 398 + i * 20, y = 104 + (i % 2) * 16;
     ellipse(ctx, x, y, 11, 14, bCols[i % 5]);
+    ellipse(ctx, x - 3.4, y - 5, 3.4, 5, 'rgba(255,255,255,0.55)');
     line(ctx, x, y + 14, 420, 190, 'rgba(255,255,255,0.5)', 1.2);
   }
   // tents + flag + ribbon
@@ -716,9 +1238,13 @@ function paintFestivalNight(ctx, v, rng) {
     rect(ctx, 236, 306, 30, 26, '#e84c3d'); rect(ctx, 236, 306, 30, 7, '#ffffff');
     for (let i = 0; i < 4; i++) circle(ctx, 242 + i * 7, 304, 4.5, '#fff3c9');
   }
-  // crowd silhouettes
+  // striped tent roof shading + crowd silhouettes with glow sticks
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(460, 256); ctx.lineTo(438, 322); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(460, 256); ctx.lineTo(482, 322); ctx.stroke();
   for (let i = 0; i < 7; i++) {
     const x = 40 + i * 74 + rng() * 20, y = 366 + rng() * 14;
     circle(ctx, x, y - 16, 7, '#14102e'); rect(ctx, x - 8, y - 9, 16, 18, '#14102e');
+    if (i % 2 === 0) { line(ctx, x + 8, y - 6, x + 15, y - 18, '#14102e', 3); circle(ctx, x + 16, y - 20, 2.6, confetti[i % 5]); }
   }
 }

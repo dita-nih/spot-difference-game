@@ -40,6 +40,10 @@ export function applyShotStage(game, shot) {
       s.score = 140; s.streak = 1;
       s.timeLeft = Math.round(s.timeLimit * 0.78);
       game.totalScore = 2840;
+      // Magnifier active over the party table so the twin zoom lenses —
+      // the game's signature depth feature — read instantly in the shot.
+      game.magnifier = true;
+      game.pointer = { x: 330, y: 252, panel: 1 };
       break;
     }
     case 'hint': {

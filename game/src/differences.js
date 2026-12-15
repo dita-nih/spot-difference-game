@@ -29,6 +29,9 @@ export const SCENE_DIFFERENCES = {
     d('h-buoy', 'buoyColor', '#3d9be8', 180, 338, 26, 'buoy colour'),
     d('h-sun', 'sunSize', 30, 492, 58, 34, 'sun bigger', true),
     d('h-rope', 'ropeCoil', true, 300, 344, 26, 'rope coil appears'),
+    d('h-crate', 'crateStripe', '#3d9be8', 144, 322, 24, 'crate stripe colour', true),
+    d('h-roof', 'roofColor', '#7d4fc9', 486, 168, 28, 'cottage roof colour', true),
+    d('h-glitter', 'sunReflection', true, 492, 322, 34, 'sun glitter lane', true),
   ],
   market: [
     d('m-awning', 'awningColor', '#7d4fc9', 150, 150, 40, 'awning colour'),
@@ -42,6 +45,8 @@ export const SCENE_DIFFERENCES = {
     d('m-window', 'shopWindow', '#ffe9a3', 505, 170, 24, 'shop window lit', true),
     d('m-bird', 'pigeonShift', 18, 90, 330, 26, 'pigeon moved', true),
     d('m-umbrella', 'umbrellaOpen', false, 400, 210, 34, 'umbrella closed'),
+    d('m-jug', 'jugColor', '#e87ab0', 458, 278, 22, 'clay jug colour', true),
+    d('m-crate', 'crateCount', 2, 34, 322, 26, 'one crate fewer', true),
   ],
   forest: [
     d('f-fire', 'fireSize', 10, 280, 300, 36, 'campfire smaller'),
@@ -55,6 +60,8 @@ export const SCENE_DIFFERENCES = {
     d('f-tree', 'pineShift', 14, 330, 180, 40, 'pine moved', true),
     d('f-fox', 'foxVisible', true, 480, 300, 30, 'fox appears'),
     d('f-kettle', 'kettleColor', '#e84c3d', 318, 282, 22, 'kettle colour', true),
+    d('f-pack', 'backpackColor', '#e84c3d', 182, 296, 22, 'backpack colour', true),
+    d('f-flies', 'fireflyCount', 4, 280, 260, 44, 'fewer fireflies', true),
   ],
   kitchen: [
     d('k-clock', 'clockHour', 7, 280, 84, 30, 'clock time'),
@@ -68,6 +75,8 @@ export const SCENE_DIFFERENCES = {
     d('k-rug', 'rugColor', '#7d4fc9', 280, 348, 40, 'rug colour'),
     d('k-book', 'bookColor', '#57b84c', 60, 196, 24, 'book spine', true),
     d('k-lamp', 'lampOn', false, 380, 70, 26, 'lamp off', true),
+    d('k-towel', 'towelColor', '#e87ab0', 349, 296, 22, 'towel colour', true),
+    d('k-pot', 'plantPotColor', '#3d9be8', 486, 242, 22, 'plant pot colour', true),
   ],
   garden: [
     d('g-rose', 'roseColor', '#ffd94d', 120, 300, 28, 'rose colour'),
@@ -81,6 +90,8 @@ export const SCENE_DIFFERENCES = {
     d('g-sun', 'sunRays', false, 80, 64, 32, 'sun rays gone'),
     d('g-cake', 'cakeSlices', 2, 360, 278, 24, 'cake slices', true),
     d('g-fence', 'fencePlank', false, 500, 300, 26, 'fence plank missing'),
+    d('g-balloon', 'partyBalloon', true, 178, 140, 26, 'party balloon appears'),
+    d('g-bird', 'fenceBird', true, 260, 250, 22, 'bird on the fence', true),
   ],
   beach: [
     d('b-umbrella', 'umbrellaColor', '#57b84c', 150, 210, 40, 'umbrella colour'),
@@ -94,6 +105,8 @@ export const SCENE_DIFFERENCES = {
     d('b-bucket', 'bucketColor', '#ffd94d', 190, 320, 24, 'bucket colour'),
     d('b-gull', 'gullCount', 2, 330, 90, 34, 'fewer gulls', true),
     d('b-castle', 'castleFlag', true, 470, 260, 26, 'sandcastle flag'),
+    d('b-towel', 'towelColor', '#e87ab0', 155, 305, 28, 'towel colour'),
+    d('b-cooler', 'coolerColor', '#57b84c', 262, 332, 22, 'cooler colour', true),
   ],
   library: [
     d('l-lamp', 'lampOn', false, 280, 150, 30, 'reading lamp off'),
@@ -107,6 +120,8 @@ export const SCENE_DIFFERENCES = {
     d('l-candle', 'candleCount', 1, 210, 240, 24, 'one candle fewer', true),
     d('l-ladder', 'ladderShift', 18, 90, 220, 32, 'ladder moved', true),
     d('l-teacup', 'teacupVisible', true, 400, 262, 22, 'teacup appears', true),
+    d('l-stack', 'bookStack', 4, 255, 322, 24, 'taller book stack', true),
+    d('l-rug', 'rugInner', 'rgba(242,176,30,0.5)', 280, 352, 30, 'rug centre tint', true),
   ],
   winter: [
     d('w-snowman', 'snowmanHat', false, 150, 250, 32, 'snowman hat gone'),
@@ -120,6 +135,8 @@ export const SCENE_DIFFERENCES = {
     d('w-lamp', 'lampOn', false, 60, 220, 26, 'street lamp off', true),
     d('w-scarf', 'scarfColor', '#57b84c', 150, 222, 24, 'scarf colour', true),
     d('w-icicle', 'icicleCount', 2, 300, 120, 28, 'fewer icicles', true),
+    d('w-gift', 'giftColor', '#7d4fc9', 446, 298, 22, 'gift box colour', true),
+    d('w-steps', 'footprints', true, 230, 350, 30, 'footprints in snow', true),
   ],
   space: [
     d('s-planet', 'planetColor', '#e84c3d', 460, 100, 38, 'planet colour'),
@@ -133,6 +150,8 @@ export const SCENE_DIFFERENCES = {
     d('s-window', 'windowLit', false, 150, 240, 24, 'rocket window dark', true),
     d('s-comet', 'cometVisible', true, 120, 70, 30, 'comet appears'),
     d('s-rover', 'roverColor', '#7d4fc9', 420, 300, 28, 'rover colour'),
+    d('s-earth', 'earthVisible', true, 300, 62, 26, 'Earth appears'),
+    d('s-crate', 'crateColor', '#3d9be8', 253, 320, 22, 'supply crate colour', true),
   ],
   festival: [
     d('t-wheel', 'wheelColor', '#57b84c', 150, 180, 46, 'ferris wheel colour'),
@@ -146,6 +165,8 @@ export const SCENE_DIFFERENCES = {
     d('t-moon', 'moonPhase', 'full', 70, 70, 28, 'moon shape'),
     d('t-lamp', 'lampCount', 2, 180, 330, 30, 'fewer lamps', true),
     d('t-ribbon', 'ribbonColor', '#e84c3d', 380, 250, 24, 'ribbon colour', true),
+    d('t-fire2', 'firework2', true, 300, 58, 28, 'second firework'),
+    d('t-string2', 'string2Color', '#e87ab0', 380, 138, 36, 'lower lights colour', true),
   ],
 };
 

@@ -257,8 +257,17 @@ function drawMagnifier(ctx, game) {
     const srcW = (R * 2 / ZOOM) * 2; // offscreen is 2x
     ctx.drawImage(img, p.x * 2 - srcW / 2, p.y * 2 - srcW / 2, srcW, srcW, cx - R, cy - R, R * 2, R * 2);
     ctx.restore();
+    // magnifier handle so the lens reads as a zoom tool at a glance
+    ctx.strokeStyle = INK; ctx.lineWidth = 13; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + R * 0.68, cy + R * 0.68); ctx.lineTo(cx + R * 0.68 + 34, cy + R * 0.68 + 34); ctx.stroke();
+    ctx.strokeStyle = ACCENT; ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(cx + R * 0.68 + 12, cy + R * 0.68 + 12); ctx.lineTo(cx + R * 0.68 + 32, cy + R * 0.68 + 32); ctx.stroke();
     ctx.strokeStyle = INK; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, R - 5, Math.PI * 1.05, Math.PI * 1.55); ctx.stroke();
     ctx.strokeStyle = 'rgba(228,87,46,0.8)'; ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(cx - 10, cy); ctx.lineTo(cx + 10, cy);
@@ -315,16 +324,17 @@ function drawOverlayPanel(ctx, title, titleColor) {
 function drawWinScreen(ctx, game) {
   const scene = game.scene;
   drawOverlayPanel(ctx, 'SCENE COMPLETE!', TEAL);
-  text(ctx, scene.grade, 640, 330, 110, GOLD, 'center');
-  text(ctx, 'GRADE', 640, 286, 16, '#7a6a52', 'center');
-  for (let s = 0; s < 3; s++) drawStar(ctx, 640 + (s - 1) * 56, 404, 22, scene.earnedStars > s);
+  // GRADE label sits clear above the big letter (no overlap with its cap height)
+  text(ctx, 'GRADE', 640, 284, 16, '#7a6a52', 'center');
+  text(ctx, scene.grade, 640, 348, 92, GOLD, 'center');
+  for (let s = 0; s < 3; s++) drawStar(ctx, 640 + (s - 1) * 56, 426, 22, scene.earnedStars > s);
   const mm = Math.floor(scene.timeLeft / 60), ss = Math.floor(scene.timeLeft % 60);
-  text(ctx, `Score ${scene.score}  ·  best streak ×${scene.bestStreak}  ·  time left ${mm}:${String(ss).padStart(2, '0')}`, 640, 456, 20, INK, 'center');
-  text(ctx, `Mistakes ${scene.mistakes} · hints used ${scene.hintsUsed} · campaign total ${game.totalScore}`, 640, 490, 17, '#7a6a52', 'center', 'normal');
+  text(ctx, `Score ${scene.score}  ·  best streak ×${scene.bestStreak}  ·  time left ${mm}:${String(ss).padStart(2, '0')}`, 640, 472, 20, INK, 'center');
+  text(ctx, `Mistakes ${scene.mistakes} · hints used ${scene.hintsUsed} · campaign total ${game.totalScore}`, 640, 504, 17, '#7a6a52', 'center', 'normal');
   text(ctx, game.levelIndex >= SCENES.length - 1
     ? 'You cleared every scene — Twinlight master!'
     : `Next: ${SCENES[game.levelIndex + 1].name} — ${game.levelIndex + 2 <= 5 ? 'differences get sneakier' : 'the hunt gets harder'}…`,
-  640, 532, 18, INK, 'center', 'normal');
+  640, 540, 18, INK, 'center', 'normal');
 }
 
 function drawLoseScreen(ctx, game) {
