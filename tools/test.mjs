@@ -130,5 +130,38 @@ for (let level = 0; level < 10; level++) {
     || g3.scene.differences.length === g1.scene.differences.length);
 }
 
+// --- painter smoke tests: every slot must actually change the drawing ---
+// A logging fake 2d context records method calls and style assignments, so a
+// variant that paints identically to the default (dead slot) fails here.
+function fakeCtx() {
+  const log = [];
+  const grad = { addColorStop: (...a) => log.push(`stop:${a.join(',')}`) };
+  const ctx = new Proxy({}, {
+    get: (_t, prop) => {
+      if (prop === 'createLinearGradient' || prop === 'createRadialGradient') {
+        return (...a) => { log.push(`${prop}:${a.join(',')}`); return grad; };
+      }
+      return (...a) => { log.push(`${String(prop)}:${a.join(',')}`); };
+    },
+    set: (_t, prop, value) => { log.push(`${String(prop)}=${value}`); return true; },
+  });
+  return { ctx, log };
+}
+function paintLog(sceneDef, variant, seed) {
+  const { ctx, log } = fakeCtx();
+  sceneDef.paint(ctx, variant, mulberry32(seed));
+  return log.join('|');
+}
+for (const sceneDef of SCENES) {
+  const seed = levelSeed(3, SCENES.indexOf(sceneDef));
+  const base = paintLog(sceneDef, {}, seed);
+  check(`${sceneDef.id}: painter deterministic`, base === paintLog(sceneDef, {}, seed));
+  check(`${sceneDef.id}: painter draws a rich scene`, base.split('|').length > 220);
+  for (const diff of SCENE_DIFFERENCES[sceneDef.id]) {
+    const alt = paintLog(sceneDef, { [diff.slot]: diff.alt }, seed);
+    check(`${sceneDef.id}/${diff.id}: slot changes the picture`, alt !== base);
+  }
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
