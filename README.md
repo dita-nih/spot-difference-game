@@ -13,16 +13,23 @@ difference before the clock runs out.
 - **10 procedural scenes** drawn entirely in code (no image files): Harbor
   Dawn, Market Morning, Forest Camp, Kitchen Nook, Garden Party, Beach Day,
   Library Corner, Winter Village, Space Dock and Festival Night.
-- **71 differences across the campaign** (5–10 per scene), growing subtler
+- **81 differences across the campaign** (6–11 per scene), growing subtler
   as you climb: every difference transforms the same object in both panels —
   a plain buoy turns target-striped, a cream balloon turns party red, a lit
   window gains shutters and flowers, a cat curls up asleep…
+- **Challenge targets** — every scene carries a 🎯 goal (finish with time
+  to spare at high accuracy) worth +200; goals tighten from 80% accuracy
+  in Harbor Dawn to 95% in the Festival Night finale, tracked live in the
+  HUD and itemised on the win screen.
+- **Poster cover screen** — the title screen shows the live twin-panel
+  hunt with one glowing difference ringed, feature chips, and your star
+  progress across all ten scenes.
 - **Combo streak scoring** — each find pays 100 + 25×streak, so chained
   finds climb through COMBO ×1.25, ×1.5, ×1.75…; wrong clicks cost
   5 seconds and 30 points and break the chain.
 - **Score breakdown** — finishing a scene adds a time bonus (2 pts per
-  second left) and a +150 no-miss bonus, itemised on the win screen next
-  to your accuracy and projected stars.
+  second left), a +150 no-miss bonus and the +200 challenge bonus,
+  itemised on the win screen next to your accuracy and projected stars.
 - **3 hints per scene** that frame the quadrant hiding a difference with a
   dashed gold border and corner brackets.
 - **2.6× twin magnifier (Z)** — a true zoom lens (badged 2.6×) that tracks
