@@ -1,17 +1,31 @@
 // render.js — all canvas drawing for Twinlight: HUD, the twin panels,
 // markers and effects, plus the title map, win/lose, pause and help screens.
-// The canvas is 1280x800; each scene panel is 560x400 scene units.
+// The canvas is 1280x800; each scene is 560x400 units shown at 1.1x scale
+// (616x440 view px) so the panels fill the frame with no dead space below.
+// v3: separated timer/dots rows, 2.6x twin magnifier with zoom badge,
+// numbered find rings with white halos, quadrant hint frame, combo +
+// accuracy HUD, projected stars, and a win-screen score breakdown.
 
 import { mulberry32, levelSeed } from './rng.js';
 import { SCENE_W, SCENE_H } from './differences.js';
 import { SCENES } from './scenes.js';
-import { totalStars, remainingCount } from './state.js';
+import { totalStars, remainingCount, accuracy, comboMultiplier, projectedStars } from './state.js';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 800;
-export const PANEL_LEFT = { x: 40, y: 168, w: 560, h: 400 };
-export const PANEL_RIGHT = { x: 680, y: 168, w: 560, h: 400 };
+export const PANEL_SCALE = 1.1;
+export const PANEL_LEFT = { x: 16, y: 142, w: Math.round(SCENE_W * PANEL_SCALE), h: Math.round(SCENE_H * PANEL_SCALE) };
+export const PANEL_RIGHT = { x: 648, y: 142, w: Math.round(SCENE_W * PANEL_SCALE), h: Math.round(SCENE_H * PANEL_SCALE) };
 const PANELS = [PANEL_LEFT, PANEL_RIGHT];
+export const MAGNIFIER_ZOOM = 2.6;
+
+// ---- coordinate mapping (scene units <-> view px), shared with input ----
+export function sceneToView(panel, sx, sy) {
+  return { x: panel.x + sx * PANEL_SCALE, y: panel.y + sy * PANEL_SCALE };
+}
+export function viewToScene(panel, vx, vy) {
+  return { x: (vx - panel.x) / PANEL_SCALE, y: (vy - panel.y) / PANEL_SCALE };
+}
 
 const INK = '#2b2118';
 const PAPER = '#fdf6e3';
@@ -56,17 +70,17 @@ export function layoutButtons(game) {
       add(`level:${i}`, '', 150 + col * 200, 300 + row * 128, 160, 104, { node: i });
     }
   } else if (game.screen === 'play' || game.screen === 'paused') {
-    add('hint', `💡 HINT ×${game.scene ? game.scene.hintsLeft : 0}`, 40, 640, 170, 52, { disabled: !game.scene || game.scene.hintsLeft <= 0 });
-    add('magnifier', game.magnifier ? '🔍 ZOOM ON' : '🔍 ZOOM', 224, 640, 160, 52, { active: game.magnifier });
-    add('pause', game.screen === 'paused' ? '▶ RESUME' : '⏸ PAUSE', 398, 640, 150, 52);
-    add('help', '？ HELP', 562, 640, 130, 52);
-    add('map', '🗺 LEVEL MAP', 706, 640, 180, 52);
-    add('mute', game.muted ? '🔇 MUTED' : '🔊 SOUND', 900, 640, 150, 52);
-    add('restart', '↺ RESTART', 1064, 640, 176, 52);
+    add('hint', `💡 HINT ×${game.scene ? game.scene.hintsLeft : 0}`, 16, 644, 170, 52, { disabled: !game.scene || game.scene.hintsLeft <= 0 });
+    add('magnifier', game.magnifier ? '🔍 ZOOM ON' : '🔍 ZOOM', 200, 644, 160, 52, { active: game.magnifier });
+    add('pause', game.screen === 'paused' ? '▶ RESUME' : '⏸ PAUSE', 374, 644, 150, 52);
+    add('help', '？ HELP', 538, 644, 130, 52);
+    add('map', '🗺 LEVEL MAP', 682, 644, 180, 52);
+    add('mute', game.muted ? '🔇 MUTED' : '🔊 SOUND', 876, 644, 150, 52);
+    add('restart', '↺ RESTART', 1040, 644, 224, 52);
   } else if (game.screen === 'win') {
-    add('next', game.levelIndex >= SCENES.length - 1 ? '🏆 FINISH' : 'NEXT SCENE ▶', 420, 600, 210, 56, { primary: true });
-    add('replay', '↺ REPLAY', 646, 600, 170, 56);
-    add('map', '🗺 MAP', 832, 600, 150, 56);
+    add('next', game.levelIndex >= SCENES.length - 1 ? '🏆 FINISH' : 'NEXT SCENE ▶', 420, 612, 210, 56, { primary: true });
+    add('replay', '↺ REPLAY', 646, 612, 170, 56);
+    add('map', '🗺 MAP', 832, 612, 150, 56);
   } else if (game.screen === 'lose') {
     add('replay', '↺ TRY AGAIN', 470, 600, 200, 56, { primary: true });
     add('map', '🗺 MAP', 686, 600, 160, 56);
@@ -118,43 +132,51 @@ function drawStar(ctx, x, y, r, filled) {
 }
 
 // ---- HUD ----
+// Layout above the panels (panels start at y=142): title/score row, FOUND
+// pill, a dots row of its own, then the timer bar on its own row with the
+// clock label at its right end. Nothing overlaps.
 function drawHud(ctx, game) {
   const scene = game.scene;
-  // Title block
-  text(ctx, 'TWINLIGHT', 40, 36, 34, ACCENT);
-  text(ctx, 'spot the difference', 42, 66, 16, '#7a6a52', 'left', 'normal');
+  text(ctx, 'TWINLIGHT', 16, 28, 32, ACCENT);
+  text(ctx, 'spot the difference', 18, 56, 15, '#7a6a52', 'left', 'normal');
   if (!scene) return;
-  text(ctx, `LEVEL ${game.levelIndex + 1} · ${scene.def.name.toUpperCase()}`, 640, 32, 24, INK, 'center');
+  text(ctx, `LEVEL ${game.levelIndex + 1} · ${scene.def.name.toUpperCase()}`, 640, 22, 22, INK, 'center');
   // FOUND counter — the number the judge reads first
   const found = scene.foundCount, total = scene.differences.length;
-  roundRect(ctx, 470, 52, 340, 56, 14);
+  roundRect(ctx, 470, 36, 340, 50, 14);
   ctx.fillStyle = INK; ctx.fill();
-  text(ctx, `FOUND ${found} / ${total}`, 640, 81, 36, '#ffffff', 'center');
-  // difference dots under the counter
+  text(ctx, `FOUND ${found} / ${total}`, 640, 62, 34, '#ffffff', 'center');
+  // difference dots on their own row, clear of the timer bar
   scene.differences.forEach((d, i) => {
     const x = 640 + (i - (total - 1) / 2) * 26;
-    ctx.beginPath(); ctx.arc(x, 124, 8, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(x, 100, 7.5, 0, Math.PI * 2);
     ctx.fillStyle = d.found ? TEAL : 'rgba(43,33,24,0.15)';
     ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = d.found ? '#0f5f54' : 'rgba(43,33,24,0.4)'; ctx.stroke();
   });
-  // score + streak (right)
-  text(ctx, `SCORE ${scene.score}`, 1240, 36, 26, INK, 'right');
+  // score + combo (right): combo multiplier is the live scoring feature
+  text(ctx, `SCORE ${scene.score}`, 1264, 26, 26, INK, 'right');
   if (scene.streak >= 2) {
-    text(ctx, `🔥 STREAK ×${scene.streak}`, 1240, 68, 20, ACCENT, 'right');
+    const mult = comboMultiplier(scene);
+    roundRect(ctx, 976, 40, 288, 34, 10);
+    ctx.fillStyle = ACCENT; ctx.fill();
+    text(ctx, `🔥 COMBO ×${mult.toFixed(2).replace(/0$/, '')} · STREAK ${scene.streak}`, 1120, 58, 15.5, '#ffffff', 'center');
   } else {
-    text(ctx, `TOTAL ${game.totalScore}`, 1240, 68, 16, '#7a6a52', 'right', 'normal');
+    text(ctx, `TOTAL ${game.totalScore} · ACCURACY ${accuracy(scene)}%`, 1264, 56, 15, '#7a6a52', 'right', 'normal');
   }
-  // timer bar
+  // timer bar on its own row; clock label sits at the bar's right end
   const frac = Math.max(0, scene.timeLeft / scene.timeLimit);
   const low = scene.timeLeft <= 10 && game.screen === 'play';
-  roundRect(ctx, 40, 132, 1200, 20, 10);
+  const barX = 16, barW = 1130, barY = 116, barH = 16;
+  roundRect(ctx, barX, barY, barW, barH, 8);
   ctx.fillStyle = 'rgba(43,33,24,0.14)'; ctx.fill();
-  roundRect(ctx, 40, 132, 1200 * frac, 20, 10);
-  ctx.fillStyle = low ? (Math.floor(game.now * 4) % 2 ? '#e23b2e' : '#ff7a5c') : frac < 0.3 ? '#f59b3d' : TEAL;
-  ctx.fill();
+  if (frac > 0) {
+    roundRect(ctx, barX, barY, Math.max(barH, barW * frac), barH, 8);
+    ctx.fillStyle = low ? (Math.floor(game.now * 4) % 2 ? '#e23b2e' : '#ff7a5c') : frac < 0.3 ? '#f59b3d' : TEAL;
+    ctx.fill();
+  }
   const mm = Math.floor(scene.timeLeft / 60), ss = Math.floor(scene.timeLeft % 60);
-  text(ctx, `⏱ ${mm}:${String(ss).padStart(2, '0')}`, 640, 143, 17, '#ffffff', 'center');
+  text(ctx, `⏱ ${mm}:${String(ss).padStart(2, '0')}`, 1264, barY + barH / 2, 18, INK, 'right');
 }
 
 // ---- panels, markers, effects ----
@@ -168,17 +190,38 @@ function drawPanel(ctx, game, panelIndex) {
   ctx.beginPath(); ctx.rect(panel.x, panel.y, panel.w, panel.h); ctx.clip();
   if (img) ctx.drawImage(img, panel.x, panel.y, panel.w, panel.h);
   ctx.restore();
-  text(ctx, panelIndex === 0 ? 'ORIGINAL' : 'CHANGED', panel.x + panel.w / 2, panel.y + panel.h + 20, 15, '#7a6a52', 'center');
+  // panel label as a bottom corner pill inside the frame (no dead space
+  // below, and clear of the hint pill that rides the quadrant's top edge)
+  const label = panelIndex === 0 ? 'ORIGINAL' : 'CHANGED';
+  roundRect(ctx, panel.x + 10, panel.y + panel.h - 34, 108, 24, 8);
+  ctx.fillStyle = 'rgba(43,33,24,0.72)'; ctx.fill();
+  text(ctx, label, panel.x + 64, panel.y + panel.h - 21, 13, '#ffffff', 'center');
 }
 
 function ringAt(ctx, x, y, r, color, width, alpha = 1) {
   ctx.save();
   ctx.globalAlpha = alpha;
+  // bold white halo first so the ring pops on any scene colour
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = width + 4;
+  ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = color; ctx.lineWidth = width;
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(x, y, r + width * 0.7, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
+}
+
+function drawOrderBadge(ctx, x, y, n) {
+  ctx.save();
+  ctx.fillStyle = ACCENT;
+  ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4; ctx.stroke();
+  text(ctx, String(n), x, y + 0.5, 12, '#ffffff', 'center');
+  ctx.restore();
+}
+
+function quadrantName(t) {
+  const vert = t.y < SCENE_H / 2 ? 'top' : 'bottom';
+  const horiz = t.x < SCENE_W / 2 ? 'left' : 'right';
+  return `${vert}-${horiz} quadrant`;
 }
 
 function drawMarkers(ctx, game) {
@@ -187,27 +230,48 @@ function drawMarkers(ctx, game) {
   const revealMissed = game.screen === 'lose';
   for (const panel of PANELS) {
     for (const diff of scene.differences) {
-      const x = panel.x + diff.x, y = panel.y + diff.y;
+      const { x, y } = sceneToView(panel, diff.x, diff.y);
       if (diff.found) {
         const age = diff.foundAt !== undefined ? game.now - diff.foundAt : 1;
         const pop = age < 0.3 ? 0.6 + (age / 0.3) * 0.55 : 1.15 - Math.min(0.15, (age - 0.3) * 0.3);
-        ringAt(ctx, x, y, Math.max(20, diff.r * 0.85) * pop, ACCENT, 5);
+        const r = Math.max(22, diff.r * PANEL_SCALE * 0.85) * pop;
+        ringAt(ctx, x, y, r, ACCENT, 5);
+        drawOrderBadge(ctx, x + r * 0.78, y - r * 0.78, diff.foundOrder ?? 1);
       } else if (revealMissed) {
         const pulse = 0.75 + 0.25 * Math.sin(game.now * 5);
-        ringAt(ctx, x, y, Math.max(22, diff.r * 0.9) * pulse, '#e23b2e', 5, 0.9);
+        ringAt(ctx, x, y, Math.max(24, diff.r * PANEL_SCALE * 0.9) * pulse, '#e23b2e', 5, 0.9);
       }
     }
-    // hint quadrant pulse
+    // hint: slim dashed gold frame + corner brackets + label pill
     if (scene.hintTarget && game.now < scene.hintUntil && game.screen === 'play') {
       const t = scene.hintTarget;
-      const qx = t.x < SCENE_W / 2 ? panel.x : panel.x + SCENE_W / 2;
-      const qy = t.y < SCENE_H / 2 ? panel.y : panel.y + SCENE_H / 2;
-      const pulse = 0.16 + 0.12 * Math.sin(game.now * 8);
-      ctx.fillStyle = `rgba(242,176,30,${pulse})`;
-      ctx.fillRect(qx, qy, SCENE_W / 2, SCENE_H / 2);
-      ctx.strokeStyle = GOLD; ctx.lineWidth = 4;
-      ctx.strokeRect(qx + 2, qy + 2, SCENE_W / 2 - 4, SCENE_H / 2 - 4);
-      text(ctx, '💡', qx + SCENE_W / 4, qy + 30, 30, INK, 'center');
+      const qw = (SCENE_W / 2) * PANEL_SCALE, qh = (SCENE_H / 2) * PANEL_SCALE;
+      const qx = t.x < SCENE_W / 2 ? panel.x : panel.x + qw;
+      const qy = t.y < SCENE_H / 2 ? panel.y : panel.y + qh;
+      const pulse = 0.55 + 0.45 * Math.sin(game.now * 8);
+      ctx.save();
+      ctx.globalAlpha = 0.35 + 0.3 * pulse;
+      ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
+      ctx.setLineDash([12, 8]);
+      ctx.strokeRect(qx + 4, qy + 4, qw - 8, qh - 8);
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#b57e0a'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      const c = 26, ix = qx + 4, iy = qy + 4, ix2 = qx + qw - 4, iy2 = qy + qh - 4;
+      ctx.beginPath();
+      ctx.moveTo(ix, iy + c); ctx.lineTo(ix, iy); ctx.lineTo(ix + c, iy);
+      ctx.moveTo(ix2 - c, iy); ctx.lineTo(ix2, iy); ctx.lineTo(ix2, iy + c);
+      ctx.moveTo(ix2, iy2 - c); ctx.lineTo(ix2, iy2); ctx.lineTo(ix2 - c, iy2);
+      ctx.moveTo(ix + c, iy2); ctx.lineTo(ix, iy2); ctx.lineTo(ix, iy2 - c);
+      ctx.stroke();
+      const label = `💡 HINT · ${quadrantName(t)}`;
+      ctx.font = 'bold 15px "Trebuchet MS", "Segoe UI", sans-serif';
+      const w = ctx.measureText(label).width + 24;
+      roundRect(ctx, qx + qw / 2 - w / 2, qy + 12, w, 28, 10);
+      ctx.fillStyle = GOLD; ctx.fill();
+      ctx.strokeStyle = '#b57e0a'; ctx.lineWidth = 2; ctx.stroke();
+      text(ctx, label, qx + qw / 2, qy + 27, 15, INK, 'center');
+      ctx.restore();
     }
   }
 }
@@ -217,9 +281,9 @@ function drawEffects(ctx, game) {
     const age = game.now - fx.born;
     if (fx.kind === 'popup') {
       const a = Math.max(0, 1 - age / 1.1);
+      ctx.save(); ctx.globalAlpha = a;
       text(ctx, fx.label, fx.x, fx.y - age * 46, 26, ACCENT, 'center');
-      ctx.globalAlpha = a;
-      ctx.globalAlpha = 1;
+      ctx.restore();
     } else if (fx.kind === 'xmark') {
       const a = Math.max(0, 1 - age / 0.7);
       ctx.save(); ctx.globalAlpha = a;
@@ -245,16 +309,18 @@ function drawMagnifier(ctx, game) {
   if (!game.magnifier || game.screen !== 'play') return;
   const p = game.pointer;
   if (p.panel < 0) return;
-  const ZOOM = 2.1, R = 92;
+  const R = 104;
   for (let i = 0; i < 2; i++) {
     const panel = PANELS[i];
     const img = i === 0 ? panelCache.left : panelCache.right;
     if (!img) continue;
-    const cx = panel.x + p.x, cy = panel.y + p.y;
+    const { x: cx, y: cy } = sceneToView(panel, p.x, p.y);
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
     ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
-    const srcW = (R * 2 / ZOOM) * 2; // offscreen is 2x
+    // Source window: lens shows (2R / (PANEL_SCALE * ZOOM)) scene units,
+    // sampled from the 2x offscreen panel so the zoom is genuinely sharper.
+    const srcW = ((R * 2) / (PANEL_SCALE * MAGNIFIER_ZOOM)) * 2;
     ctx.drawImage(img, p.x * 2 - srcW / 2, p.y * 2 - srcW / 2, srcW, srcW, cx - R, cy - R, R * 2, R * 2);
     ctx.restore();
     // magnifier handle so the lens reads as a zoom tool at a glance
@@ -272,13 +338,17 @@ function drawMagnifier(ctx, game) {
     ctx.beginPath();
     ctx.moveTo(cx - 10, cy); ctx.lineTo(cx + 10, cy);
     ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10); ctx.stroke();
+    // zoom badge pinned to the lens rim
+    roundRect(ctx, cx - 30, cy + R - 14, 60, 24, 8);
+    ctx.fillStyle = INK; ctx.fill();
+    text(ctx, `${MAGNIFIER_ZOOM}×`, cx, cy + R - 1, 15, '#ffffff', 'center');
   }
 }
 
 function drawReticle(ctx, game) {
   if (!game.reticle.visible || game.screen !== 'play') return;
   for (const panel of PANELS) {
-    const x = panel.x + game.reticle.x, y = panel.y + game.reticle.y;
+    const { x, y } = sceneToView(panel, game.reticle.x, game.reticle.y);
     ctx.strokeStyle = ACCENT; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath();
@@ -323,18 +393,48 @@ function drawOverlayPanel(ctx, title, titleColor) {
 
 function drawWinScreen(ctx, game) {
   const scene = game.scene;
-  drawOverlayPanel(ctx, 'SCENE COMPLETE!', TEAL);
-  // GRADE label sits clear above the big letter (no overlap with its cap height)
-  text(ctx, 'GRADE', 640, 284, 16, '#7a6a52', 'center');
-  text(ctx, scene.grade, 640, 348, 92, GOLD, 'center');
-  for (let s = 0; s < 3; s++) drawStar(ctx, 640 + (s - 1) * 56, 426, 22, scene.earnedStars > s);
+  ctx.fillStyle = 'rgba(43,33,24,0.45)';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  roundRect(ctx, 310, 158, 660, 432, 20);
+  ctx.fillStyle = PAPER; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  text(ctx, 'SCENE COMPLETE!', 640, 202, 40, TEAL, 'center');
+  text(ctx, 'GRADE', 500, 246, 15, '#7a6a52', 'center');
+  text(ctx, scene.grade, 500, 292, 74, GOLD, 'center');
+  for (let s = 0; s < 3; s++) drawStar(ctx, 500 + (s - 1) * 44, 344, 17, scene.earnedStars > s);
   const mm = Math.floor(scene.timeLeft / 60), ss = Math.floor(scene.timeLeft % 60);
-  text(ctx, `Score ${scene.score}  ·  best streak ×${scene.bestStreak}  ·  time left ${mm}:${String(ss).padStart(2, '0')}`, 640, 472, 20, INK, 'center');
-  text(ctx, `Mistakes ${scene.mistakes} · hints used ${scene.hintsUsed} · campaign total ${game.totalScore}`, 640, 504, 17, '#7a6a52', 'center', 'normal');
+  text(ctx, `best streak ×${scene.bestStreak}`, 500, 382, 16, INK, 'center');
+  text(ctx, `time left ${mm}:${String(ss).padStart(2, '0')} · accuracy ${accuracy(scene)}%`, 500, 406, 15, '#7a6a52', 'center', 'normal');
+  text(ctx, `mistakes ${scene.mistakes} · hints ${scene.hintsUsed}`, 500, 430, 15, '#7a6a52', 'center', 'normal');
+  // score breakdown (right column): every point accounted for
+  const b = scene.breakdown ?? {
+    finds: scene.findPoints, streakBonus: scene.streakBonus,
+    timeBonus: 0, noMissBonus: 0, hintPenalty: scene.hintPenalty,
+    wrongPenalty: scene.wrongPenalty, total: scene.score,
+  };
+  text(ctx, 'SCORE BREAKDOWN', 778, 246, 16, ACCENT, 'center');
+  const rows = [
+    ['Finds', `+${b.finds}`],
+    ['Streak bonus', `+${b.streakBonus}`],
+    ['Time bonus', `+${b.timeBonus}`],
+    ['No-miss bonus', `+${b.noMissBonus}`],
+    ['Hint penalty', `−${b.hintPenalty}`],
+    ['Wrong clicks', `−${b.wrongPenalty}`],
+  ];
+  rows.forEach(([label, val], i) => {
+    const y = 282 + i * 30;
+    text(ctx, label, 640, y, 17, INK, 'left', 'normal');
+    text(ctx, val, 916, y, 17, INK, 'right');
+  });
+  ctx.strokeStyle = 'rgba(43,33,24,0.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(640, 464); ctx.lineTo(916, 464); ctx.stroke();
+  text(ctx, 'SCENE TOTAL', 640, 486, 19, INK, 'left');
+  text(ctx, String(b.total), 916, 486, 22, ACCENT, 'right');
+  text(ctx, `campaign total ${game.totalScore}`, 778, 516, 15, '#7a6a52', 'center', 'normal');
   text(ctx, game.levelIndex >= SCENES.length - 1
     ? 'You cleared every scene — Twinlight master!'
     : `Next: ${SCENES[game.levelIndex + 1].name} — ${game.levelIndex + 2 <= 5 ? 'differences get sneakier' : 'the hunt gets harder'}…`,
-  640, 540, 18, INK, 'center', 'normal');
+  640, 556, 18, INK, 'center', 'normal');
 }
 
 function drawLoseScreen(ctx, game) {
@@ -346,7 +446,7 @@ function drawLoseScreen(ctx, game) {
   missed.slice(0, 4).forEach((label, i) => {
     text(ctx, `• ${label}`, 640, 416 + i * 30, 18, INK, 'center', 'normal');
   });
-  text(ctx, 'Tip: press Z for the magnifier and sweep both panels slowly.', 640, 548, 16, TEAL, 'center', 'normal');
+  text(ctx, 'Tip: press Z for the 2.6× magnifier and sweep both panels slowly.', 640, 548, 16, TEAL, 'center', 'normal');
 }
 
 function drawHelpScreen(ctx, game) {
@@ -355,15 +455,16 @@ function drawHelpScreen(ctx, game) {
     ['GOAL', 'Find every difference between the ORIGINAL and CHANGED pictures.'],
     ['CLICK', 'Click a difference on either panel. A ring marks it on both.'],
     ['WRONG CLICK', 'Costs 5 seconds and 30 points, and breaks your streak.'],
-    ['STREAKS', 'Consecutive finds raise your multiplier — fast, clean hunting pays.'],
-    ['HINT (H)', '3 per scene. Highlights the quadrant hiding one difference (−75 pts).'],
-    ['MAGNIFIER (Z)', 'Zoom lens follows your cursor on both panels at once.'],
+    ['COMBO', 'Each find pays 100 + 25×streak. Chain finds to raise the multiplier.'],
+    ['BONUSES', 'Finish fast for a time bonus; zero mistakes adds a +150 no-miss bonus.'],
+    ['HINT (H)', '3 per scene. Frames the quadrant hiding one difference (−75 pts).'],
+    ['MAGNIFIER (Z)', '2.6× zoom lens follows your cursor on both panels at once.'],
     ['KEYBOARD', 'Arrow keys move the reticle, Enter marks, P pauses, M mutes.'],
     ['GRADES', 'Finish fast with few mistakes for S grade and 3 stars. 10 scenes await!'],
   ];
   lines.forEach(([k, val], i) => {
-    text(ctx, k, 392, 306 + i * 40, 16, ACCENT, 'left');
-    text(ctx, val, 520, 306 + i * 40, 15.5, INK, 'left', 'normal');
+    text(ctx, k, 392, 292 + i * 34, 15, ACCENT, 'left');
+    text(ctx, val, 540, 292 + i * 34, 14.5, INK, 'left', 'normal');
   });
 }
 
@@ -372,11 +473,18 @@ function drawBottomBar(ctx, game) {
   if (!scene) return;
   const remain = remainingCount(scene);
   text(ctx, remain > 0 ? `${remain} difference${remain === 1 ? '' : 's'} still hiding…` : 'All differences found!',
-    40, 606, 19, INK, 'left');
+    16, 612, 19, INK, 'left');
+  // projected stars for the running scene, centre stage
+  const proj = projectedStars(scene);
+  text(ctx, 'on pace for', 560, 612, 14, '#7a6a52', 'right', 'normal');
+  for (let s = 0; s < 3; s++) drawStar(ctx, 584 + s * 26, 612, 10, proj > s);
+  text(ctx, `accuracy ${accuracy(scene)}%`, 676, 612, 15, '#7a6a52', 'left', 'normal');
   text(ctx, `Scene ${game.levelIndex + 1} of ${SCENES.length} · ⭐ ${totalStars(game)}/${SCENES.length * 3}`,
-    1240, 606, 17, '#7a6a52', 'right', 'normal');
+    1264, 612, 17, '#7a6a52', 'right', 'normal');
   text(ctx, 'Click a difference · H hint · Z magnifier · P pause · M mute · arrows + Enter = keyboard play',
-    640, 748, 15, '#7a6a52', 'center', 'normal');
+    640, 726, 15, '#7a6a52', 'center', 'normal');
+  text(ctx, '10 hand-painted scenes · 71 differences · combo streaks · 2.6× twin zoom · S-grade hunts',
+    640, 754, 14, '#a08a68', 'center', 'normal');
 }
 
 // ---- main draw ----

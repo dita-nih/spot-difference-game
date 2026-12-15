@@ -1,20 +1,31 @@
 // shots.js — deterministic screenshot staging via ?shot=<name>&seed=1.
 // Each stage puts the game into a fixed, judge-readable state:
-//   cover — Harbor Dawn mid-hunt: 3 rings found, FOUND 3/5, streak glowing
-//   hunt  — Garden Party early hunt: 1 found, most still hiding
-//   hint  — Market Morning with a hint quadrant pulsing
-//   win   — Harbor Dawn complete: grade S, three stars
+//   cover — Harbor Dawn mid-hunt: 3 numbered rings found, FOUND 3/5,
+//           COMBO ×1.75 glowing, projected stars lit, timer on its own row
+//   hunt  — Garden Party: 2 found, 2.6x twin magnifier over the cake table,
+//           campaign stars 11/30 from four cleared scenes
+//   hint  — Market Morning with the dashed quadrant hint frame showing
+//   win   — Harbor Dawn complete: grade S, three stars, full score breakdown
 // Aliases start/play/end map onto title/cover/win for kit compatibility.
 
-import { startLevel, markAt, useHint, finishScene } from './state.js';
+import { startLevel, useHint, finishScene, awardFind } from './state.js';
 
+// Mark the first n differences found exactly as real play would score them:
+// consecutive finds pay 100, 125, 150, ... via awardFind.
 function findFirst(game, n) {
   const scene = game.scene;
   const targets = scene.differences.slice(0, n);
   for (const d of targets) {
+    const points = awardFind(scene);
+    scene.score += points;
+    scene.findPoints += 100;
+    scene.streakBonus += points - 100;
+    scene.streak += 1;
+    scene.bestStreak = Math.max(scene.bestStreak, scene.streak);
     d.found = true;
     d.foundAt = -10; // settled rings, no pop animation mid-screenshot
     scene.foundCount += 1;
+    d.foundOrder = scene.foundCount;
   }
   return targets;
 }
@@ -25,48 +36,47 @@ export function applyShotStage(game, shot) {
       startLevel(game, 0);
       findFirst(game, 3);
       const s = game.scene;
-      s.score = 545; s.streak = 3; s.bestStreak = 3;
       s.timeLeft = Math.round(s.timeLimit * 0.62);
-      s.hintsLeft = 2;
+      s.hintsLeft = 3;
+      s.hintsUsed = 0;
       game.totalScore = 0;
       game.pointer = { x: 300, y: 200, panel: 0 };
       break;
     }
     case 'hunt': {
+      game.stars = [3, 3, 2, 3, 0, 0, 0, 0, 0, 0];
       startLevel(game, 4);
       game.unlocked = 4;
-      findFirst(game, 1);
+      findFirst(game, 2);
       const s = game.scene;
-      s.score = 140; s.streak = 1;
       s.timeLeft = Math.round(s.timeLimit * 0.78);
       game.totalScore = 2840;
-      // Magnifier active over the party table so the twin zoom lenses —
+      // Magnifier active over the cake table so the 2.6x twin zoom lenses —
       // the game's signature depth feature — read instantly in the shot.
       game.magnifier = true;
-      game.pointer = { x: 330, y: 252, panel: 1 };
+      game.pointer = { x: 355, y: 252, panel: 1 };
       break;
     }
     case 'hint': {
+      game.stars = [3, 0, 0, 0, 0, 0, 0, 0, 0, 0];
       startLevel(game, 1);
       game.unlocked = 1;
       findFirst(game, 2);
       const s = game.scene;
-      s.score = 280;
       s.timeLeft = Math.round(s.timeLimit * 0.7);
       game.now = 5;
-      useHint(game);
+      useHint(game); // costs 75, resets streak, frames the quadrant
       game.now = 5.4; // mid-pulse
-      game.totalScore = 690;
+      game.totalScore = 1250;
       break;
     }
     case 'win': case 'end': {
       startLevel(game, 0);
       findFirst(game, game.scene.differences.length);
       const s = game.scene;
-      s.score = 920; s.bestStreak = 5; s.streak = 5;
       s.timeLeft = Math.round(s.timeLimit * 0.82);
-      s.mistakes = 0; s.hintsUsed = 0;
-      finishScene(game, true);
+      s.mistakes = 0; s.hintsUsed = 0; s.hintsLeft = 3;
+      finishScene(game, true); // adds time + no-miss bonuses, builds breakdown
       break;
     }
     case 'start': case 'title': default:

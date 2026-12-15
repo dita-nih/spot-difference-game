@@ -2,7 +2,7 @@
 // keyboard reticle, and shortcut keys. Translates raw events into game
 // actions and sound/effect feedback.
 
-import { PANEL_LEFT, PANEL_RIGHT, layoutButtons } from './render.js';
+import { PANEL_LEFT, PANEL_RIGHT, layoutButtons, sceneToView, viewToScene } from './render.js';
 import { markAt, useHint, startLevel } from './state.js';
 import { SCENE_W, SCENE_H } from './differences.js';
 import * as sfx from './audio.js';
@@ -14,7 +14,8 @@ export function panelPointAt(x, y) {
   for (let i = 0; i < 2; i++) {
     const p = PANELS[i];
     if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) {
-      return { panel: i, x: x - p.x, y: y - p.y };
+      const s = viewToScene(p, x, y); // panels render at 1.1x scene scale
+      return { panel: i, x: s.x, y: s.y };
     }
   }
   return null;
@@ -37,7 +38,7 @@ export function hoverIdAt(game, x, y) {
 function addFindEffects(game, diff, points) {
   diff.foundAt = game.now;
   for (const panel of PANELS) {
-    const x = panel.x + diff.x, y = panel.y + diff.y;
+    const { x, y } = sceneToView(panel, diff.x, diff.y);
     const particles = [];
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
@@ -49,9 +50,10 @@ function addFindEffects(game, diff, points) {
     }
     game.effects.push({ kind: 'burst', x, y, born: game.now, particles });
   }
+  const pop = sceneToView(PANEL_LEFT, diff.x, diff.y);
   game.effects.push({
     kind: 'popup', label: `+${points}`,
-    x: PANEL_LEFT.x + diff.x, y: PANEL_LEFT.y + diff.y - 30, born: game.now,
+    x: pop.x, y: pop.y - 30, born: game.now,
   });
 }
 
@@ -63,7 +65,8 @@ function applyMark(game, sceneX, sceneY, panelIndex) {
     if (event.type === 'win') sfx.playWin();
   } else if (event.type === 'wrong') {
     const panel = PANELS[panelIndex];
-    game.effects.push({ kind: 'xmark', x: panel.x + sceneX, y: panel.y + sceneY, born: game.now });
+    const v = sceneToView(panel, sceneX, sceneY);
+    game.effects.push({ kind: 'xmark', x: v.x, y: v.y, born: game.now });
     sfx.playWrong();
   } else if (event.type === 'lose') {
     sfx.playWrong(); sfx.playLose();

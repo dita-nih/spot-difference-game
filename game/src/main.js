@@ -14,6 +14,8 @@ const seedParam = Number(params.get('seed'));
 const campaignSeed = Number.isInteger(seedParam) && seedParam > 0 ? seedParam : 1;
 const shot = params.get('shot');
 
+if (shot) document.body.classList.add('shot-mode'); // exact 1280x800 frame for screenshots
+
 const canvas = document.getElementById('game');
 canvas.width = VIEW_W;
 canvas.height = VIEW_H;
